@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Mechanical Mystery Box</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --panel: rgba(20, 17, 15, 0.88);
+      --panel-border: rgba(222, 181, 105, 0.28);
+      --brass: #d8b36a;
+      --text: #f2eadf;
+      --muted: #b9b0a4;
+      --accent: #8fd3b6;
+      --warning: #e5ad8b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #101216;
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button {
+      border: 1px solid rgba(216, 179, 106, 0.42);
+      border-radius: 7px;
+      padding: 0.52rem 0.7rem;
+      background: #302820;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #453728;
+      border-color: var(--brass);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:focus-visible {
+      outline: 2px solid #f2ce83;
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #title-panel {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      z-index: 5;
+      pointer-events: none;
+      text-shadow: 0 2px 8px #000;
+    }
+
+    #title-panel h1 {
+      margin: 0;
+      color: #f2d39b;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.25rem, 2.4vw, 2rem);
+      font-weight: 500;
+      letter-spacing: 0.035em;
+    }
+
+    #title-panel p {
+      margin: 0.3rem 0 0;
+      color: #d2c8bb;
+      font-size: 0.82rem;
+    }
+
+    .glass-panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 11px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(8px);
+    }
+
+    #control-panel {
+      position: fixed;
+      z-index: 6;
+      top: 82px;
+      left: 16px;
+      width: min(300px, calc(100vw - 32px));
+      padding: 13px;
+    }
+
+    #control-panel h2 {
+      margin: 0 0 8px;
+      color: var(--brass);
+      font-size: 0.76rem;
+      font-weight: 650;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+    }
+
+    .instructions {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 0.76rem;
+      line-height: 1.45;
+    }
+
+    .dial-control {
+      display: grid;
+      grid-template-columns: 1fr 38px minmax(92px, auto);
+      align-items: center;
+      gap: 7px;
+      margin: 7px 0;
+      font-size: 0.82rem;
+    }
+
+    .dial-control output {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid rgba(216, 179, 106, 0.48);
+      border-radius: 50%;
+      background: #17130f;
+      color: #ffd98e;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.15rem;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-top: 11px;
+    }
+
+    #key-button {
+      grid-column: 1 / -1;
+    }
+
+    #view-panel {
+      position: fixed;
+      z-index: 6;
+      top: 16px;
+      right: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      max-width: min(430px, calc(100vw - 32px));
+    }
+
+    #view-panel .view-label {
+      align-self: center;
+      margin-right: 2px;
+      color: #cfc4b5;
+      font-size: 0.74rem;
+    }
+
+    #reset-button {
+      background: #563426;
+    }
+
+    #sound-button[aria-pressed="false"] {
+      color: #aaa;
+    }
+
+    #status-panel {
+      position: fixed;
+      z-index: 6;
+      left: 50%;
+      bottom: 18px;
+      width: min(620px, calc(100vw - 32px));
+      padding: 10px 16px;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #status {
+      margin: 0;
+      color: #e5dccf;
+      font-size: 0.86rem;
+      line-height: 1.4;
+    }
+
+    #status[data-tone="success"] {
+      color: var(--accent);
+    }
+
+    #status[data-tone="warning"] {
+      color: var(--warning);
+    }
+
+    #completion {
+      position: fixed;
+      z-index: 7;
+      top: 84px;
+      left: 50%;
+      padding: 12px 22px;
+      transform: translateX(-50%);
+      border-color: rgba(143, 211, 182, 0.65);
+      color: #b9efd8;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #loading,
+    #error-panel {
+      position: fixed;
+      z-index: 20;
+      top: 50%;
+      left: 50%;
+      width: min(480px, calc(100vw - 40px));
+      padding: 24px;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    #error-panel {
+      border-color: rgba(229, 130, 105, 0.7);
+    }
+
+    #error-panel h2 {
+      margin-top: 0;
+      color: #efb09a;
+    }
+
+    #error-panel p {
+      color: #ddd2c6;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 720px) {
+      #title-panel {
+        top: 10px;
+        left: 12px;
+      }
+
+      #title-panel p {
+        display: none;
+      }
+
+      #control-panel {
+        top: auto;
+        bottom: 70px;
+        left: 10px;
+        width: 270px;
+        padding: 10px;
+      }
+
+      .instructions {
+        display: none;
+      }
+
+      #view-panel {
+        top: 58px;
+        right: 10px;
+      }
+
+      #view-panel .view-label {
+        display: none;
+      }
+
+      #view-panel button {
+        padding: 0.42rem 0.55rem;
+        font-size: 0.74rem;
+      }
+
+      #status-panel {
+        bottom: 10px;
+      }
+    }
+  </style>
+
+  <script>
+    (function () {
+      window.__boxReady = false;
+
+      window.__showBoxError = function (detail) {
+        var loading = document.getElementById("loading");
+        var panel = document.getElementById("error-panel");
+        var detailNode = document.getElementById("error-detail");
+
+        if (loading) loading.hidden = true;
+        if (panel) panel.hidden = false;
+        if (detailNode && detail) detailNode.textContent = detail;
+      };
+
+      window.addEventListener("error", function () {
+        if (!window.__boxReady) {
+          window.__showBoxError(
+            "A required Three.js module could not be loaded. Check your network connection and reload the page."
+          );
+        }
+      }, true);
+
+      window.__boxLoadTimer = window.setTimeout(function () {
+        if (!window.__boxReady) {
+          window.__showBoxError(
+            "Initialization timed out. Check WebGL support and access to the Three.js CDN, then reload."
+          );
+        }
+      }, 15000);
+    })();
+  </script>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="game-container" aria-label="The Mechanical Mystery Box game"></main>
+
+  <header id="title-panel">
+    <h1>The Mechanical Mystery Box</h1>
+    <p>Inspect the mechanism. Discover the engraving. Retrieve what lies within.</p>
+  </header>
+
+  <section id="control-panel" class="glass-panel" aria-label="Puzzle controls">
+    <h2>Mechanism controls</h2>
+    <p class="instructions">
+      Drag to orbit · Wheel to zoom · Click a 3D dial to advance it.<br>
+      Use the Rear Clue view to inspect the engraving. These buttons provide
+      the same controls without requiring 3D selection.
+    </p>
+
+    <div class="dial-control">
+      <span>Dial 1</span>
+      <output id="dial-value-0" aria-label="Dial 1 value">0</output>
+      <button type="button" data-dial="0">Advance</button>
+    </div>
+    <div class="dial-control">
+      <span>Dial 2</span>
+      <output id="dial-value-1" aria-label="Dial 2 value">0</output>
+      <button type="button" data-dial="1">Advance</button>
+    </div>
+    <div class="dial-control">
+      <span>Dial 3</span>
+      <output id="dial-value-2" aria-label="Dial 3 value">0</output>
+      <button type="button" data-dial="2">Advance</button>
+    </div>
+
+    <div class="action-grid">
+      <button type="button" id="latch-button">Check latch</button>
+      <button type="button" id="lid-button">Try lid</button>
+      <button type="button" id="key-button" disabled>Key unavailable</button>
+    </div>
+  </section>
+
+  <nav id="view-panel" class="glass-panel" aria-label="Camera and game options">
+    <span class="view-label">Camera</span>
+    <button type="button" data-view="front">Front</button>
+    <button type="button" data-view="rear">Rear clue</button>
+    <button type="button" data-view="top">Top</button>
+    <button type="button" id="sound-button" aria-pressed="true">Sound: on</button>
+    <button type="button" id="reset-button">Reset</button>
+  </nav>
+
+  <div id="status-panel" class="glass-panel">
+    <p id="status" role="status" aria-live="polite">Preparing the mechanism…</p>
+  </div>
+
+  <div id="completion" class="glass-panel" role="status" hidden>
+    Puzzle complete — the brass key has been retrieved.
+  </div>
+
+  <div id="loading" class="glass-panel" role="status">
+    Loading the mechanical box…
+  </div>
+
+  <div id="error-panel" class="glass-panel" role="alert" hidden>
+    <h2>The 3D scene could not start</h2>
+    <p>
+      This game needs WebGL and access to the pinned Three.js CDN modules.
+      Enable hardware acceleration if necessary, then reload.
+    </p>
+    <p id="error-detail"></p>
+  </div>
+
+  <noscript>
+    <div id="error-panel" class="glass-panel" role="alert">
+      <h2>JavaScript is required</h2>
+      <p>Enable JavaScript to play The Mechanical Mystery Box.</p>
+    </div>
+  </noscript>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const SOLUTION = Object.freeze([3, 7, 2]);
+    const DIAL_COUNT = 3;
+    const LID_OPEN_ANGLE = -1.88;
+    const INITIAL_CAMERA_POSITION = new THREE.Vector3(4.8, 3.5, 5.5);
+    const INITIAL_CAMERA_TARGET = new THREE.Vector3(0, 1.1, 0);
+    const KEY_START_POSITION = new THREE.Vector3(0, 0.59, 0.12);
+    const KEY_START_ROTATION = new THREE.Euler(0, -0.38, 0);
+    const LATCH_BASE_POSITION = new THREE.Vector3(1.86, 1.22, 1.59);
+    const LATCH_BOLT_BASE_POSITION = new THREE.Vector3(0, -0.13, 0.12);
+
+    const puzzle = {
+      dials: [0, 0, 0],
+      latch: "locked",
+      lid: "closed",
+      key: "hidden",
+      completed: false
+    };
+
+    const visualState = {
+      latchShaking: false,
+      lidRattling: false
+    };
+
+    const dom = {};
+    const dialViews = [];
+    const activeAnimations = new Set();
+    const pointerDown = {
+      active: false,
+      pointerId: null,
+      x: 0,
+      y: 0
+    };
+
+    let scene;
+    let camera;
+    let renderer;
+    let controls;
+    let raycaster;
+    let boxGroup;
+    let lidPivot;
+    let latchGroup;
+    let latchBolt;
+    let keyGroup;
+    let keyLight;
+    let materials;
+
+    const clock = new THREE.Clock();
+    const pointerNdc = new THREE.Vector2();
+
+    let audioContext = null;
+    let soundMuted = false;
+    let audioUnavailable = false;
+
+    try {
+      initialize();
+    } catch (error) {
+      console.error("Mechanical Mystery Box initialization failed:", error);
+      window.__showBoxError(
+        "The renderer could not be initialized. Your browser may not support WebGL."
+      );
+    }
+
+    function initialize() {
+      cacheDomReferences();
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x101216);
+      scene.fog = new THREE.Fog(0x101216, 13, 29);
+
+      const container = document.getElementById("game-container");
+
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance"
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.domElement.setAttribute("role", "img");
+      renderer.domElement.setAttribute(
+        "aria-label",
+        "Interactive wooden puzzle box. Drag to orbit and use the mouse wheel to zoom."
+      );
+      container.appendChild(renderer.domElement);
+
+      camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+      camera.position.copy(INITIAL_CAMERA_POSITION);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.copy(INITIAL_CAMERA_TARGET);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.075;
+      controls.enablePan = false;
+      controls.minDistance = 3.8;
+      controls.maxDistance = 14;
+      controls.minPolarAngle = 0.12;
+      controls.maxPolarAngle = Math.PI / 2.02;
+      controls.update();
+      controls.saveState();
+
+      raycaster = new THREE.Raycaster();
+
+      createLighting();
+      materials = createProceduralMaterials();
+      createTabletop();
+
+      boxGroup = new THREE.Group();
+      boxGroup.name = "Mechanical mystery box";
+      scene.add(boxGroup);
+
+      createBoxBody();
+      createRearEngraving();
+      createDials();
+      createLatch();
+      createHingedLid();
+      createBrassKey();
+
+      bindInterface();
+      bindCanvasPicking();
+
+      window.addEventListener("resize", onWindowResize);
+      if ("ResizeObserver" in window) {
+        const resizeObserver = new ResizeObserver(onWindowResize);
+        resizeObserver.observe(container);
+      }
+
+      onWindowResize();
+      resetPuzzle();
+
+      window.__boxReady = true;
+      window.clearTimeout(window.__boxLoadTimer);
+      document.getElementById("loading").hidden = true;
+
+      clock.start();
+      requestAnimationFrame(renderLoop);
+    }
+
+    function cacheDomReferences() {
+      dom.status = document.getElementById("status");
+      dom.latchButton = document.getElementById("latch-button");
+      dom.lidButton = document.getElementById("lid-button");
+      dom.keyButton = document.getElementById("key-button");
+      dom.resetButton = document.getElementById("reset-button");
+      dom.soundButton = document.getElementById("sound-button");
+      dom.completion = document.getElementById("completion");
+      dom.dialButtons = Array.from(document.querySelectorAll("[data-dial]"));
+      dom.dialValues = [0, 1, 2].map((index) =>
+        document.getElementById(`dial-value-${index}`)
+      );
+      dom.viewButtons = Array.from(document.querySelectorAll("[data-view]"));
+    }
+
+    function createLighting() {
+      const hemisphere = new THREE.HemisphereLight(0xc9dcff, 0x382318, 1.25);
+      scene.add(hemisphere);
+
+      const keyLight = new THREE.DirectionalLight(0xffdfad, 3.1);
+      keyLight.position.set(4.5, 7.5, 5);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.near = 0.5;
+      keyLight.shadow.camera.far = 22;
+      keyLight.shadow.camera.left = -7;
+      keyLight.shadow.camera.right = 7;
+      keyLight.shadow.camera.top = 7;
+      keyLight.shadow.camera.bottom = -7;
+      keyLight.shadow.bias = -0.00025;
+      keyLight.shadow.normalBias = 0.025;
+      scene.add(keyLight);
+
+      const coolRim = new THREE.SpotLight(
+        0x9abaff,
+        58,
+        22,
+        Math.PI / 5,
+        0.72,
+        1.4
+      );
+      coolRim.position.set(-5, 6, -4);
+      coolRim.target.position.set(0, 1, 0);
+      scene.add(coolRim, coolRim.target);
+
+      const warmFill = new THREE.PointLight(0xffad67, 20, 13, 2);
+      warmFill.position.set(4, 3, -3);
+      scene.add(warmFill);
+    }
+
+    function mulberry32(seed) {
+      return function random() {
+        let value = seed += 0x6D2B79F5;
+        value = Math.imul(value ^ (value >>> 15), value | 1);
+        value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function createWoodTexture(baseColor, seed, repeatX = 1, repeatY = 1) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 512;
+      const context = canvas.getContext("2d");
+      const random = mulberry32(seed);
+
+      context.fillStyle = baseColor;
+      context.fillRect(0, 0, 512, 512);
+
+      for (let index = 0; index < 330; index += 1) {
+        const startY = random() * 512;
+        const amplitude = 1 + random() * 7;
+        const frequency = 0.008 + random() * 0.025;
+        const phase = random() * Math.PI * 2;
+        const alpha = 0.035 + random() * 0.13;
+
+        context.beginPath();
+        context.lineWidth = 0.4 + random() * 2.1;
+        context.strokeStyle = `rgba(42, 19, 7, ${alpha})`;
+
+        for (let x = 0; x <= 512; x += 8) {
+          const y = startY
+            + Math.sin(x * frequency + phase) * amplitude
+            + Math.sin(x * 0.003 + phase) * 5;
+          if (x === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        }
+        context.stroke();
+      }
+
+      for (let knot = 0; knot < 7; knot += 1) {
+        const x = random() * 512;
+        const y = random() * 512;
+        const radius = 5 + random() * 17;
+        context.beginPath();
+        context.ellipse(x, y, radius * 1.8, radius * 0.55, 0, 0, Math.PI * 2);
+        context.strokeStyle = "rgba(45, 20, 7, 0.18)";
+        context.lineWidth = 2;
+        context.stroke();
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(repeatX, repeatY);
+      texture.anisotropy = Math.min(
+        8,
+        renderer.capabilities.getMaxAnisotropy()
+      );
+      return texture;
+    }
+
+    function createProceduralMaterials() {
+      const boxWoodTexture = createWoodTexture("#87552f", 4182);
+      const darkWoodTexture = createWoodTexture("#5d341f", 9251);
+
+      return {
+        wood: new THREE.MeshStandardMaterial({
+          map: boxWoodTexture,
+          roughness: 0.67,
+          metalness: 0.02
+        }),
+        darkWood: new THREE.MeshStandardMaterial({
+          map: darkWoodTexture,
+          roughness: 0.74,
+          metalness: 0.01
+        }),
+        brass: new THREE.MeshStandardMaterial({
+          color: 0xb8873c,
+          roughness: 0.29,
+          metalness: 0.76
+        }),
+        lightBrass: new THREE.MeshStandardMaterial({
+          color: 0xe0b968,
+          roughness: 0.24,
+          metalness: 0.72
+        }),
+        darkBrass: new THREE.MeshStandardMaterial({
+          color: 0x6f4b22,
+          roughness: 0.4,
+          metalness: 0.7
+        }),
+        dialFace: new THREE.MeshStandardMaterial({
+          color: 0x211910,
+          roughness: 0.5,
+          metalness: 0.35
+        }),
+        blackenedMetal: new THREE.MeshStandardMaterial({
+          color: 0x161719,
+          roughness: 0.45,
+          metalness: 0.62
+        }),
+        felt: new THREE.MeshStandardMaterial({
+          color: 0x254b40,
+          roughness: 0.96,
+          metalness: 0
+        })
+      };
+    }
+
+    function addBox(parent, size, position, material) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(size[0], size[1], size[2]),
+        material
+      );
+      mesh.position.set(position[0], position[1], position[2]);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function createTabletop() {
+      const tableTexture = createWoodTexture("#543723", 7712, 3, 1);
+      const tableMaterial = new THREE.MeshStandardMaterial({
+        map: tableTexture,
+        color: 0x8b7160,
+        roughness: 0.8,
+        metalness: 0
+      });
+
+      const table = new THREE.Mesh(
+        new THREE.BoxGeometry(18, 0.3, 12),
+        tableMaterial
+      );
+      table.position.y = -0.16;
+      table.receiveShadow = true;
+      scene.add(table);
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(80, 80),
+        new THREE.MeshStandardMaterial({
+          color: 0x111318,
+          roughness: 0.95
+        })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -0.32;
+      floor.receiveShadow = true;
+      scene.add(floor);
+    }
+
+    function createBoxBody() {
+      const width = 4.6;
+      const depth = 3;
+      const wall = 0.22;
+      const wallHeight = 1.72;
+      const wallCenterY = 1.22;
+
+      addBox(
+        boxGroup,
+        [width, 0.24, depth],
+        [0, 0.24, 0],
+        materials.darkWood
+      );
+
+      addBox(
+        boxGroup,
+        [wall, wallHeight, depth],
+        [-width / 2 + wall / 2, wallCenterY, 0],
+        materials.wood
+      );
+      addBox(
+        boxGroup,
+        [wall, wallHeight, depth],
+        [width / 2 - wall / 2, wallCenterY, 0],
+        materials.wood
+      );
+      addBox(
+        boxGroup,
+        [width - wall * 2, wallHeight, wall],
+        [0, wallCenterY, depth / 2 - wall / 2],
+        materials.wood
+      );
+      addBox(
+        boxGroup,
+        [width - wall * 2, wallHeight, wall],
+        [0, wallCenterY, -depth / 2 + wall / 2],
+        materials.wood
+      );
+
+      addBox(
+        boxGroup,
+        [width - wall * 2 - 0.05, 0.04, depth - wall * 2 - 0.05],
+        [0, 0.38, 0],
+        materials.felt
+      );
+
+      addBox(boxGroup, [4.42, 0.05, 0.055], [0, 2.01, 1.515], materials.brass);
+      addBox(boxGroup, [4.42, 0.05, 0.055], [0, 0.52, 1.515], materials.brass);
+      addBox(boxGroup, [0.05, 1.52, 0.055], [-2.18, 1.26, 1.515], materials.brass);
+      addBox(boxGroup, [0.05, 1.52, 0.055], [2.18, 1.26, 1.515], materials.brass);
+
+      for (const x of [-2.2, 2.2]) {
+        for (const z of [-1.42, 1.42]) {
+          addBox(
+            boxGroup,
+            [0.075, 1.66, 0.075],
+            [x, 1.23, z],
+            materials.darkBrass
+          );
+        }
+      }
+
+      for (const x of [-1.78, 1.78]) {
+        for (const z of [-1.03, 1.03]) {
+          const foot = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.15, 0.19, 0.12, 20),
+            materials.darkBrass
+          );
+          foot.position.set(x, 0.06, z);
+          foot.castShadow = true;
+          foot.receiveShadow = true;
+          boxGroup.add(foot);
+        }
+      }
+
+      addFrontScrew(-2.03, 1.88);
+      addFrontScrew(2.03, 1.88);
+      addFrontScrew(-2.03, 0.64);
+      addFrontScrew(2.03, 0.64);
+    }
+
+    function addFrontScrew(x, y) {
+      const screw = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 0.025, 20),
+        materials.lightBrass
+      );
+      screw.rotation.x = Math.PI / 2;
+      screw.position.set(x, y, 1.55);
+      screw.castShadow = true;
+      boxGroup.add(screw);
+
+      addBox(
+        boxGroup,
+        [0.065, 0.012, 0.008],
+        [x, y, 1.568],
+        materials.blackenedMetal
+      );
+    }
+
+    function createRearEngraving() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 520;
+      const context = canvas.getContext("2d");
+      context.lineCap = "round";
+      context.lineJoin = "round";
+
+      function engravedLine(x1, y1, x2, y2, width = 11) {
+        context.beginPath();
+        context.moveTo(x1 + 3, y1 + 4);
+        context.lineTo(x2 + 3, y2 + 4);
+        context.strokeStyle = "rgba(244, 196, 128, 0.34)";
+        context.lineWidth = width + 2;
+        context.stroke();
+
+        context.beginPath();
+        context.moveTo(x1, y1);
+        context.lineTo(x2, y2);
+        context.strokeStyle = "rgba(35, 18, 8, 0.96)";
+        context.lineWidth = width;
+        context.stroke();
+      }
+
+      function tallyGroup(centerX, count) {
+        const spacing = 28;
+        const startX = centerX - ((count - 1) * spacing) / 2;
+        for (let index = 0; index < count; index += 1) {
+          const x = startX + index * spacing;
+          const lean = (index % 2 === 0 ? -1 : 1) * 5;
+          engravedLine(x - lean, 104, x + lean, 278, 12);
+        }
+      }
+
+      tallyGroup(200, 3);
+      tallyGroup(600, 7);
+      tallyGroup(1000, 2);
+
+      engravedLine(400, 88, 400, 294, 7);
+      engravedLine(800, 88, 800, 294, 7);
+
+      engravedLine(386, 103, 400, 88, 6);
+      engrainedLineSafe(414, 103, 400, 88, 6);
+      engravedLine(786, 103, 800, 88, 6);
+      engravedLine(814, 103, 800, 88, 6);
+
+      engravedLine(250, 414, 944, 414, 10);
+      engravedLine(944, 414, 899, 374, 10);
+      engravedLine(944, 414, 899, 454, 10);
+      engravedLine(250, 414, 277, 389, 7);
+      engravedLine(250, 414, 277, 439, 7);
+
+      function engrainedLineSafe(x1, y1, x2, y2, width) {
+        engravedLine(x1, y1, x2, y2, width);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(
+        8,
+        renderer.capabilities.getMaxAnisotropy()
+      );
+
+      const engraving = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.8, 1.6),
+        new THREE.MeshStandardMaterial({
+          map: texture,
+          transparent: true,
+          alphaTest: 0.04,
+          depthWrite: false,
+          roughness: 0.9,
+          metalness: 0,
+          side: THREE.FrontSide
+        })
+      );
+      engraving.position.set(0, 1.23, -1.508);
+      engraving.rotation.y = Math.PI;
+      engraving.receiveShadow = true;
+      boxGroup.add(engraving);
+    }
+
+    function createDigitCanvas() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 256;
+      return canvas;
+    }
+
+    function updateDialDigit(view) {
+      const context = view.canvas.getContext("2d");
+      context.clearRect(0, 0, 256, 256);
+
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.font = "bold 178px Georgia, serif";
+      context.lineWidth = 10;
+      context.strokeStyle = "rgba(30, 15, 4, 0.9)";
+      context.strokeText(String(puzzle.dials[view.index]), 128, 137);
+      context.fillStyle = "#ffe0a0";
+      context.fillText(String(puzzle.dials[view.index]), 128, 132);
+
+      view.texture.needsUpdate = true;
+    }
+
+    function createDials() {
+      const positions = [-1.25, 0, 1.25];
+
+      for (let index = 0; index < DIAL_COUNT; index += 1) {
+        const group = new THREE.Group();
+        group.position.set(positions[index], 1.22, 1.61);
+        group.userData.action = { type: "dial", index };
+        boxGroup.add(group);
+
+        addBox(group, [0.95, 1.02, 0.1], [0, 0, -0.07], materials.darkBrass);
+
+        const rotor = new THREE.Group();
+        group.add(rotor);
+
+        const drum = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.375, 0.375, 0.19, 48),
+          materials.brass
+        );
+        drum.rotation.x = Math.PI / 2;
+        drum.castShadow = true;
+        drum.receiveShadow = true;
+        rotor.add(drum);
+
+        for (let tick = 0; tick < 10; tick += 1) {
+          const angle = tick * Math.PI * 2 / 10;
+          const marker = addBox(
+            rotor,
+            [0.025, 0.085, 0.025],
+            [Math.sin(angle) * 0.315, Math.cos(angle) * 0.315, 0.112],
+            materials.lightBrass
+          );
+          marker.rotation.z = -angle;
+        }
+
+        const fixedRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.425, 0.042, 12, 56),
+          materials.lightBrass
+        );
+        fixedRing.position.z = 0.112;
+        fixedRing.castShadow = true;
+        group.add(fixedRing);
+
+        const face = new THREE.Mesh(
+          new THREE.CircleGeometry(0.278, 48),
+          materials.dialFace
+        );
+        face.position.z = 0.108;
+        group.add(face);
+
+        const canvas = createDigitCanvas();
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = Math.min(
+          8,
+          renderer.capabilities.getMaxAnisotropy()
+        );
+
+        const label = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.43, 0.43),
+          new THREE.MeshBasicMaterial({
+            map: texture,
+            transparent: true,
+            depthWrite: false,
+            toneMapped: false
+          })
+        );
+        label.position.z = 0.122;
+        group.add(label);
+
+        const view = {
+          index,
+          group,
+          rotor,
+          rotorTarget: 0,
+          turning: false,
+          canvas,
+          texture
+        };
+
+        updateDialDigit(view);
+        dialViews.push(view);
+      }
+    }
+
+    function createLatch() {
+      latchGroup = new THREE.Group();
+      latchGroup.position.copy(LATCH_BASE_POSITION);
+      latchGroup.userData.action = { type: "latch" };
+      boxGroup.add(latchGroup);
+
+      addBox(latchGroup, [0.45, 0.94, 0.12], [0, 0, 0], materials.darkBrass);
+      addBox(latchGroup, [0.34, 0.81, 0.035], [0, 0, 0.076], materials.brass);
+
+      const keyhole = new THREE.Mesh(
+        new THREE.CircleGeometry(0.066, 24),
+        materials.blackenedMetal
+      );
+      keyhole.position.set(0, 0.16, 0.098);
+      latchGroup.add(keyhole);
+
+      addBox(
+        latchGroup,
+        [0.027, 0.11, 0.008],
+        [0, 0.1, 0.1],
+        materials.blackenedMetal
+      );
+
+      latchBolt = new THREE.Group();
+      latchBolt.position.copy(LATCH_BOLT_BASE_POSITION);
+      latchGroup.add(latchBolt);
+
+      addBox(latchBolt, [0.16, 0.39, 0.16], [0, 0, 0], materials.lightBrass);
+      addBox(latchBolt, [0.29, 0.12, 0.18], [0.07, 0.15, 0], materials.brass);
+    }
+
+    function createHingedLid() {
+      lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 2.08, -1.5);
+      lidPivot.userData.action = { type: "lid" };
+      boxGroup.add(lidPivot);
+
+      addBox(
+        lidPivot,
+        [4.78, 0.24, 3.12],
+        [0, 0.12, 1.5],
+        materials.wood
+      );
+
+      addBox(
+        lidPivot,
+        [4.48, 0.025, 0.035],
+        [0, 0.253, 0.27],
+        materials.brass
+      );
+      addBox(
+        lidPivot,
+        [4.48, 0.025, 0.035],
+        [0, 0.253, 2.73],
+        materials.brass
+      );
+      addBox(
+        lidPivot,
+        [0.035, 0.025, 2.48],
+        [-2.2, 0.253, 1.5],
+        materials.brass
+      );
+      addBox(
+        lidPivot,
+        [0.035, 0.025, 2.48],
+        [2.2, 0.253, 1.5],
+        materials.brass
+      );
+
+      const medallion = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.25, 0.035, 4),
+        materials.darkBrass
+      );
+      medallion.position.set(0, 0.265, 1.5);
+      medallion.rotation.y = Math.PI / 4;
+      medallion.castShadow = true;
+      lidPivot.add(medallion);
+
+      const innerMedallion = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 0.04, 4),
+        materials.lightBrass
+      );
+      innerMedallion.position.set(0, 0.287, 1.5);
+      innerMedallion.rotation.y = Math.PI / 4;
+      innerMedallion.castShadow = true;
+      lidPivot.add(innerMedallion);
+
+      for (const x of [-1.35, 0, 1.35]) {
+        const hinge = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.09, 0.68, 24),
+          materials.brass
+        );
+        hinge.rotation.z = Math.PI / 2;
+        hinge.position.set(x, 0, 0);
+        hinge.castShadow = true;
+        lidPivot.add(hinge);
+      }
+    }
+
+    function createBrassKey() {
+      keyGroup = new THREE.Group();
+      keyGroup.position.copy(KEY_START_POSITION);
+      keyGroup.rotation.copy(KEY_START_ROTATION);
+      keyGroup.userData.action = { type: "key" };
+      keyGroup.visible = false;
+      scene.add(keyGroup);
+
+      const bow = new THREE.Mesh(
+        new THREE.TorusGeometry(0.27, 0.064, 14, 44),
+        materials.lightBrass
+      );
+      bow.rotation.x = Math.PI / 2;
+      bow.position.x = -0.67;
+      bow.castShadow = true;
+      keyGroup.add(bow);
+
+      const bowInner = new THREE.Mesh(
+        new THREE.TorusGeometry(0.13, 0.026, 10, 32),
+        materials.brass
+      );
+      bowInner.rotation.x = Math.PI / 2;
+      bowInner.position.x = -0.67;
+      bowInner.castShadow = true;
+      keyGroup.add(bowInner);
+
+      addBox(keyGroup, [1.16, 0.09, 0.12], [0.24, 0, 0], materials.lightBrass);
+      addBox(keyGroup, [0.15, 0.12, 0.17], [-0.29, 0, 0], materials.brass);
+      addBox(keyGroup, [0.18, 0.11, 0.31], [0.76, -0.01, 0.07], materials.lightBrass);
+      addBox(keyGroup, [0.16, 0.11, 0.23], [0.53, -0.01, 0.1], materials.brass);
+      addBox(keyGroup, [0.12, 0.11, 0.19], [0.89, -0.01, 0.02], materials.brass);
+
+      const hitArea = new THREE.Mesh(
+        new THREE.SphereGeometry(0.72, 16, 12),
+        new THREE.MeshBasicMaterial({
+          transparent: true,
+          opacity: 0,
+          depthWrite: false
+        })
+      );
+      hitArea.position.set(0.05, 0.05, 0);
+      hitArea.scale.set(1.1, 0.55, 0.7);
+      keyGroup.add(hitArea);
+
+      keyLight = new THREE.PointLight(0xffc66d, 0, 4.5, 2);
+      keyLight.position.copy(KEY_START_POSITION);
+      scene.add(keyLight);
+    }
+
+    function bindInterface() {
+      for (const button of dom.dialButtons) {
+        button.addEventListener("click", () => {
+          ensureAudio();
+          advanceDial(Number(button.dataset.dial));
+        });
+      }
+
+      dom.latchButton.addEventListener("click", () => {
+        ensureAudio();
+        checkLatch();
+      });
+
+      dom.lidButton.addEventListener("click", () => {
+        ensureAudio();
+        tryOpenLid();
+      });
+
+      dom.keyButton.addEventListener("click", () => {
+        ensureAudio();
+        collectKey();
+      });
+
+      dom.resetButton.addEventListener("click", resetPuzzle);
+
+      dom.soundButton.addEventListener("click", () => {
+        soundMuted = !soundMuted;
+        dom.soundButton.textContent = soundMuted ? "Sound: off" : "Sound: on";
+        dom.soundButton.setAttribute("aria-pressed", String(!soundMuted));
+
+        if (!soundMuted) {
+          ensureAudio();
+          playTone(440, 0.05, "sine", 0.018);
+        }
+      });
+
+      for (const button of dom.viewButtons) {
+        button.addEventListener("click", () => {
+          setCameraView(button.dataset.view);
+        });
+      }
+    }
+
+    function bindCanvasPicking() {
+      const canvas = renderer.domElement;
+
+      canvas.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+
+        pointerDown.active = true;
+        pointerDown.pointerId = event.pointerId;
+        pointerDown.x = event.clientX;
+        pointerDown.y = event.clientY;
+        canvas.style.cursor = "grabbing";
+      });
+
+      canvas.addEventListener("pointerup", (event) => {
+        if (
+          !pointerDown.active ||
+          event.pointerId !== pointerDown.pointerId ||
+          event.button !== 0
+        ) {
+          return;
+        }
+
+        const movement = Math.hypot(
+          event.clientX - pointerDown.x,
+          event.clientY - pointerDown.y
+        );
+
+        pointerDown.active = false;
+        canvas.style.cursor = "grab";
+
+        if (movement <= 6) {
+          const action = pickAction(event.clientX, event.clientY);
+          if (action) activatePuzzlePart(action);
+        }
+      });
+
+      canvas.addEventListener("pointercancel", () => {
+        pointerDown.active = false;
+        canvas.style.cursor = "grab";
+      });
+
+      canvas.addEventListener("pointermove", (event) => {
+        if (pointerDown.active || event.buttons !== 0) return;
+        const action = pickAction(event.clientX, event.clientY);
+        canvas.style.cursor = action ? "pointer" : "grab";
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        if (!pointerDown.active) canvas.style.cursor = "grab";
+      });
+
+      canvas.style.cursor = "grab";
+    }
+
+    function pickAction(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+
+      const roots = [
+        ...dialViews.map((view) => view.group),
+        latchGroup,
+        lidPivot
+      ];
+
+      if (puzzle.key === "available") roots.push(keyGroup);
+
+      const intersections = raycaster.intersectObjects(roots, true);
+
+      for (const intersection of intersections) {
+        let node = intersection.object;
+        while (node) {
+          if (node.userData.action) return node.userData.action;
+          node = node.parent;
+        }
+      }
+
+      return null;
+    }
+
+    function activatePuzzlePart(action) {
+      ensureAudio();
+
+      if (action.type === "dial") {
+        advanceDial(action.index);
+      } else if (action.type === "latch") {
+        checkLatch();
+      } else if (action.type === "lid") {
+        tryOpenLid();
+      } else if (action.type === "key") {
+        collectKey();
+      }
+    }
+
+    function advanceDial(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= DIAL_COUNT) {
+        return false;
+      }
+
+      if (puzzle.latch !== "locked") return false;
+
+      const view = dialViews[index];
+      if (view.turning) return false;
+
+      puzzle.dials[index] = (puzzle.dials[index] + 1) % 10;
+      view.turning = true;
+      view.rotorTarget -= Math.PI * 2 / 10;
+
+      updateDialDigit(view);
+      synchronizeInterface();
+      playDialSound();
+
+      const startRotation = view.rotor.rotation.z;
+      const endRotation = view.rotorTarget;
+
+      animateValue(
+        0.19,
+        (eased) => {
+          view.rotor.rotation.z = THREE.MathUtils.lerp(
+            startRotation,
+            endRotation,
+            eased
+          );
+        },
+        () => {
+          view.rotor.rotation.z = endRotation;
+          view.turning = false;
+        }
+      );
+
+      return true;
+    }
+
+    function checkLatch() {
+      if (puzzle.latch === "releasing") return false;
+
+      if (puzzle.latch === "unlocked") {
+        setStatus("The brass latch has already been released.");
+        return false;
+      }
+
+      const correct = SOLUTION.every(
+        (digit, index) => puzzle.dials[index] === digit
+      );
+
+      if (!correct) {
+        setStatus("The latch holds fast. The mechanism does not move.", "warning");
+        playWrongLatchSound();
+        animateLatchRejection();
+        return false;
+      }
+
+      puzzle.latch = "releasing";
+      synchronizeInterface();
+      setStatus("The combination turns freely. The latch begins to release…");
+      playUnlockSound();
+
+      const startPosition = latchBolt.position.clone();
+      const endPosition = startPosition.clone().add(
+        new THREE.Vector3(0.18, 0.26, 0)
+      );
+
+      animateValue(
+        0.78,
+        (eased) => {
+          latchBolt.position.lerpVectors(startPosition, endPosition, eased);
+          latchBolt.rotation.z = -0.58 * eased;
+        },
+        () => {
+          latchBolt.position.copy(endPosition);
+          latchBolt.rotation.z = -0.58;
+          puzzle.latch = "unlocked";
+          synchronizeInterface();
+          setStatus("The latch is open. The lid can now be lifted.", "success");
+        }
+      );
+
+      return true;
+    }
+
+    function animateLatchRejection() {
+      if (visualState.latchShaking) return;
+
+      visualState.latchShaking = true;
+      const origin = LATCH_BASE_POSITION.clone();
+
+      animateValue(
+        0.34,
+        (eased, raw) => {
+          const envelope = Math.sin(raw * Math.PI) * (1 - raw);
+          latchGroup.position.x = origin.x
+            + Math.sin(raw * Math.PI * 7) * 0.06 * envelope;
+          latchGroup.rotation.z = Math.sin(raw * Math.PI * 5) * 0.018 * envelope;
+        },
+        () => {
+          latchGroup.position.copy(origin);
+          latchGroup.rotation.set(0, 0, 0);
+          visualState.latchShaking = false;
+        }
+      );
+    }
+
+    function tryOpenLid() {
+      if (puzzle.lid === "opening") return false;
+
+      if (puzzle.lid === "open") {
+        if (puzzle.key === "available") {
+          setStatus("The open compartment reveals a small brass key.", "success");
+        }
+        return false;
+      }
+
+      if (puzzle.latch !== "unlocked") {
+        setStatus("The lid is held shut by the front brass latch.", "warning");
+        playTone(105, 0.07, "square", 0.018);
+        animateLockedLidRattle();
+        return false;
+      }
+
+      puzzle.lid = "opening";
+      keyGroup.visible = true;
+      synchronizeInterface();
+      setStatus("The lid lifts on its rear hinge…");
+      playLidSound();
+
+      animateValue(
+        1.55,
+        (eased) => {
+          lidPivot.rotation.x = THREE.MathUtils.lerp(
+            0,
+            LID_OPEN_ANGLE,
+            eased
+          );
+        },
+        () => {
+          lidPivot.rotation.x = LID_OPEN_ANGLE;
+          puzzle.lid = "open";
+          puzzle.key = "available";
+          synchronizeInterface();
+          setStatus(
+            "The lid is fully open. A brass key glints inside the compartment.",
+            "success"
+          );
+        }
+      );
+
+      return true;
+    }
+
+    function animateLockedLidRattle() {
+      if (visualState.lidRattling) return;
+
+      visualState.lidRattling = true;
+
+      animateValue(
+        0.32,
+        (eased, raw) => {
+          lidPivot.rotation.x = -Math.sin(raw * Math.PI * 3)
+            * 0.018
+            * (1 - raw);
+        },
+        () => {
+          lidPivot.rotation.x = 0;
+          visualState.lidRattling = false;
+        }
+      );
+    }
+
+    function collectKey() {
+      if (puzzle.key !== "available") return false;
+
+      puzzle.key = "collecting";
+      synchronizeInterface();
+      setStatus("You lift the brass key from its compartment…", "success");
+      playCompletionSound();
+
+      const startPosition = keyGroup.position.clone();
+      const endPosition = new THREE.Vector3(0, 3.42, 0.5);
+      const startRotation = keyGroup.rotation.y;
+
+      animateValue(
+        1.4,
+        (eased, raw) => {
+          keyGroup.position.lerpVectors(startPosition, endPosition, eased);
+          keyGroup.position.y += Math.sin(raw * Math.PI) * 0.42;
+          keyGroup.rotation.y = startRotation + Math.PI * 2 * eased;
+
+          const scale = 1 + Math.sin(raw * Math.PI) * 0.13;
+          keyGroup.scale.setScalar(scale);
+
+          keyLight.position.copy(keyGroup.position);
+          keyLight.intensity = Math.sin(raw * Math.PI) * 18;
+        },
+        () => {
+          keyGroup.position.copy(endPosition);
+          keyGroup.rotation.y = startRotation + Math.PI * 2;
+          keyGroup.scale.setScalar(1);
+          keyLight.position.copy(endPosition);
+          keyLight.intensity = 7;
+
+          puzzle.key = "collected";
+          puzzle.completed = true;
+          synchronizeInterface();
+          setStatus(
+            "You retrieved the brass key. The Mechanical Mystery Box is complete.",
+            "success"
+          );
+        }
+      );
+
+      return true;
+    }
+
+    function synchronizeInterface() {
+      for (let index = 0; index < DIAL_COUNT; index += 1) {
+        const value = puzzle.dials[index];
+        dom.dialValues[index].textContent = String(value);
+        dom.dialValues[index].value = String(value);
+        dom.dialButtons[index].disabled = puzzle.latch !== "locked";
+        dom.dialButtons[index].setAttribute(
+          "aria-label",
+          `Dial ${index + 1}, current value ${value}. Activate to advance.`
+        );
+      }
+
+      dom.latchButton.disabled = puzzle.latch !== "locked";
+      dom.latchButton.textContent = {
+        locked: "Check latch",
+        releasing: "Releasing…",
+        unlocked: "Latch released"
+      }[puzzle.latch];
+
+      dom.lidButton.disabled =
+        puzzle.lid === "opening" || puzzle.lid === "open";
+
+      if (puzzle.lid === "opening") {
+        dom.lidButton.textContent = "Opening…";
+      } else if (puzzle.lid === "open") {
+        dom.lidButton.textContent = "Lid open";
+      } else if (puzzle.latch === "unlocked") {
+        dom.lidButton.textContent = "Open lid";
+      } else {
+        dom.lidButton.textContent = "Try lid";
+      }
+
+      dom.keyButton.disabled = puzzle.key !== "available";
+      dom.keyButton.textContent = {
+        hidden: "Key unavailable",
+        available: "Retrieve brass key",
+        collecting: "Retrieving…",
+        collected: "Key retrieved"
+      }[puzzle.key];
+
+      dom.completion.hidden = !puzzle.completed;
+    }
+
+    function setStatus(message, tone = "") {
+      dom.status.textContent = message;
+      dom.status.dataset.tone = tone;
+    }
+
+    function animateValue(duration, update, complete) {
+      const animation = {
+        duration: Math.max(duration, 0.001),
+        elapsed: 0,
+        update,
+        complete
+      };
+      activeAnimations.add(animation);
+      return animation;
+    }
+
+    function updateAnimations(delta) {
+      for (const animation of Array.from(activeAnimations)) {
+        if (!activeAnimations.has(animation)) continue;
+
+        animation.elapsed += delta;
+        const raw = Math.min(animation.elapsed / animation.duration, 1);
+        const eased = easeInOutCubic(raw);
+
+        animation.update(eased, raw);
+
+        if (raw >= 1) {
+          activeAnimations.delete(animation);
+          if (animation.complete) animation.complete();
+        }
+      }
+    }
+
+    function easeInOutCubic(value) {
+      return value < 0.5
+        ? 4 * value * value * value
+        : 1 - Math.pow(-2 * value + 2, 3) / 2;
+    }
+
+    function setCameraView(viewName) {
+      const views = {
+        front: {
+          position: INITIAL_CAMERA_POSITION,
+          target: INITIAL_CAMERA_TARGET
+        },
+        rear: {
+          position: new THREE.Vector3(0, 2.5, -6.2),
+          target: new THREE.Vector3(0, 1.22, 0)
+        },
+        top: {
+          position: new THREE.Vector3(4.2, 7.2, 4.6),
+          target: new THREE.Vector3(0, 1, 0)
+        }
+      };
+
+      const view = views[viewName];
+      if (!view) return;
+
+      camera.position.copy(view.position);
+      controls.target.copy(view.target);
+      controls.update();
+    }
+
+    function resetPuzzle() {
+      activeAnimations.clear();
+
+      puzzle.dials[0] = 0;
+      puzzle.dials[1] = 0;
+      puzzle.dials[2] = 0;
+      puzzle.latch = "locked";
+      puzzle.lid = "closed";
+      puzzle.key = "hidden";
+      puzzle.completed = false;
+
+      visualState.latchShaking = false;
+      visualState.lidRattling = false;
+      pointerDown.active = false;
+
+      for (const view of dialViews) {
+        view.turning = false;
+        view.rotorTarget = 0;
+        view.rotor.rotation.set(0, 0, 0);
+        updateDialDigit(view);
+      }
+
+      latchGroup.position.copy(LATCH_BASE_POSITION);
+      latchGroup.rotation.set(0, 0, 0);
+      latchBolt.position.copy(LATCH_BOLT_BASE_POSITION);
+      latchBolt.rotation.set(0, 0, 0);
+
+      lidPivot.rotation.set(0, 0, 0);
+
+      keyGroup.visible = false;
+      keyGroup.position.copy(KEY_START_POSITION);
+      keyGroup.rotation.copy(KEY_START_ROTATION);
+      keyGroup.scale.set(1, 1, 1);
+
+      keyLight.position.copy(KEY_START_POSITION);
+      keyLight.intensity = 0;
+
+      camera.position.copy(INITIAL_CAMERA_POSITION);
+      controls.target.copy(INITIAL_CAMERA_TARGET);
+      controls.update();
+
+      synchronizeInterface();
+      setStatus("Inspect the box. The rear engraving may guide you.");
+    }
+
+    function onWindowResize() {
+      if (!renderer || !camera) return;
+
+      const container = document.getElementById("game-container");
+      const width = Math.max(1, container.clientWidth || window.innerWidth);
+      const height = Math.max(1, container.clientHeight || window.innerHeight);
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    }
+
+    function renderLoop() {
+      requestAnimationFrame(renderLoop);
+
+      const delta = Math.min(clock.getDelta(), 0.075);
+      updateAnimations(delta);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function ensureAudio() {
+      if (soundMuted || audioUnavailable) return null;
+
+      try {
+        if (!audioContext) {
+          const AudioContextClass =
+            window.AudioContext || window.webkitAudioContext;
+
+          if (!AudioContextClass) {
+            audioUnavailable = true;
+            return null;
+          }
+
+          audioContext = new AudioContextClass();
+        }
+
+        if (audioContext.state === "suspended") {
+          audioContext.resume().catch(() => {});
+        }
+
+        return audioContext;
+      } catch (error) {
+        audioUnavailable = true;
+        return null;
+      }
+    }
+
+    function playTone(
+      frequency,
+      duration,
+      type = "sine",
+      volume = 0.025,
+      delay = 0,
+      endFrequency = null
+    ) {
+      const context = ensureAudio();
+      if (!context) return;
+
+      try {
+        const start = context.currentTime + delay;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(Math.max(20, frequency), start);
+
+        if (endFrequency) {
+          oscillator.frequency.exponentialRampToValueAtTime(
+            Math.max(20, endFrequency),
+            start + duration
+          );
+        }
+
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(
+          Math.max(0.0002, volume),
+          start + Math.min(0.012, duration * 0.25)
+        );
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(start);
+        oscillator.stop(start + duration + 0.02);
+      } catch (error) {
+        audioUnavailable = true;
+      }
+    }
+
+    function playDialSound() {
+      playTone(210, 0.055, "square", 0.018, 0, 125);
+    }
+
+    function playWrongLatchSound() {
+      playTone(115, 0.07, "square", 0.022);
+      playTone(88, 0.09, "square", 0.016, 0.09);
+    }
+
+    function playUnlockSound() {
+      playTone(145, 0.1, "square", 0.022);
+      playTone(260, 0.17, "triangle", 0.026, 0.15);
+      playTone(390, 0.23, "sine", 0.022, 0.32);
+    }
+
+    function playLidSound() {
+      playTone(82, 0.55, "triangle", 0.016, 0, 138);
+      playTone(123, 0.42, "sine", 0.01, 0.24, 96);
+    }
+
+    function playCompletionSound() {
+      playTone(523.25, 0.28, "sine", 0.026, 0);
+      playTone(659.25, 0.3, "sine", 0.024, 0.14);
+      playTone(783.99, 0.34, "sine", 0.024, 0.29);
+      playTone(1046.5, 0.52, "sine", 0.022, 0.46);
+    }
+  </script>
+</body>
+</html>
