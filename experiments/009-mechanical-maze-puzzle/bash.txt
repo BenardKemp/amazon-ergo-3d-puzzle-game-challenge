@@ -1,0 +1,18 @@
+# In the directory containing index.html:
+python -m http.server 8000
+Open http://localhost:8000. Internet access is required for the pinned Three.js r170 CDN imports.
+
+Logical state machine
+
+Pure topology and applyAction determine every legal move and toggle; visual code never invents passages.
+READY → MOVING → READY handles one-cell kinematic movement.
+READY → GATE_MOVING → READY handles one station-authorized toggle.
+Settling at (4,4) triggers RELEASING → UNLOCKED.
+Explicit drawer input causes OPENING → OPEN; explicit collection causes COMPLETED.
+Reset invalidates the current animation epoch and restores all logical and visual state.
+Known limitations
+
+Desktop mouse/keyboard is the primary target; touch layouts are usable but not extensively optimized.
+Procedural labels use system fonts and are clearest from the Top, Rear, or zoomed cameras.
+Audio availability depends on browser Web Audio support and user-gesture policies.
+Browser tests have not been executed; the implementation has been checked by code inspection rather than an automated browser test run.

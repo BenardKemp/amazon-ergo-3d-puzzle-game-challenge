@@ -1,0 +1,2130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Secret Compartment Box</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f3e8d2;
+      --muted: #c4b7a4;
+      --brass: #d2aa62;
+      --panel: rgba(20, 17, 15, 0.88);
+      --line: rgba(220, 183, 119, 0.28);
+      --accent: #8fd6cf;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #101216;
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 0.52rem 0.65rem;
+      background: #2b2824;
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    button:hover:not(:disabled) {
+      background: #3a332a;
+      border-color: rgba(220, 183, 119, 0.6);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    button[aria-pressed="true"] {
+      border-color: var(--brass);
+      background: #554326;
+      box-shadow: inset 0 0 0 1px rgba(255, 222, 157, 0.25);
+    }
+
+    #game, #game canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #game canvas {
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #titleBlock {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      max-width: min(530px, calc(100vw - 370px));
+      pointer-events: none;
+      text-shadow: 0 2px 8px #000;
+      z-index: 2;
+    }
+
+    #titleBlock h1 {
+      margin: 0 0 0.35rem;
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 500;
+      font-size: clamp(1.45rem, 2.5vw, 2.25rem);
+      letter-spacing: 0.035em;
+    }
+
+    #titleBlock h1 span { color: var(--brass); }
+
+    #status {
+      margin: 0;
+      color: #e0d6c6;
+      font-size: 0.88rem;
+      line-height: 1.4;
+    }
+
+    #sidebar {
+      position: fixed;
+      z-index: 3;
+      top: 14px;
+      right: 14px;
+      width: 296px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38);
+      backdrop-filter: blur(9px);
+    }
+
+    #sidebar h2 {
+      margin: 0 0 0.5rem;
+      color: var(--brass);
+      font-size: 0.72rem;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    #sidebar section {
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(220, 183, 119, 0.16);
+    }
+
+    .help {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.77rem;
+      line-height: 1.45;
+    }
+
+    .buttonGrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .buttonStack {
+      display: grid;
+      gap: 6px;
+    }
+
+    #inventoryItems {
+      min-height: 2rem;
+      display: flex;
+      align-items: center;
+      color: #ddd1bf;
+      font-size: 0.84rem;
+    }
+
+    #inventoryToken { width: 100%; }
+    #insertToken, #collectToken, #collectGem { width: 100%; margin-top: 6px; }
+
+    #clueNotes {
+      margin: 0;
+      padding-left: 1.1rem;
+      color: #d7cbb9;
+      font-size: 0.75rem;
+      line-height: 1.45;
+    }
+
+    #clueNotes li + li { margin-top: 0.45rem; }
+
+    .systemButtons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    #completion {
+      position: fixed;
+      z-index: 4;
+      left: 50%;
+      bottom: 34px;
+      transform: translateX(-50%);
+      width: min(540px, calc(100vw - 34px));
+      padding: 17px 22px;
+      border: 1px solid rgba(226, 193, 125, 0.7);
+      border-radius: 12px;
+      background: rgba(27, 23, 18, 0.94);
+      box-shadow: 0 10px 40px #000;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #completion strong {
+      display: block;
+      color: #f2cc7d;
+      font-family: Georgia, serif;
+      font-size: 1.4rem;
+      margin-bottom: 4px;
+    }
+
+    #completion span {
+      color: #e4d9c7;
+      font-size: 0.88rem;
+    }
+
+    #loading {
+      position: fixed;
+      z-index: 20;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 35%, #27303a, #101216 70%);
+    }
+
+    #loading .loadCard {
+      max-width: 540px;
+      padding: 26px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #1b1c20;
+      text-align: center;
+      line-height: 1.55;
+    }
+
+    #loading h2 {
+      margin-top: 0;
+      color: var(--brass);
+      font-family: Georgia, serif;
+      font-weight: 500;
+    }
+
+    #loading button {
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    @media (max-width: 760px) {
+      #sidebar {
+        top: auto;
+        bottom: 10px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-height: 45vh;
+      }
+
+      #titleBlock {
+        max-width: calc(100vw - 30px);
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script>
+    window.__BOX_READY = false;
+    window.__BOX_FAILED = false;
+
+    window.showBoxFatal = function (message) {
+      window.__BOX_FAILED = true;
+      const loading = document.getElementById("loading");
+      if (!loading) return;
+      loading.hidden = false;
+      loading.innerHTML = "";
+
+      const card = document.createElement("div");
+      card.className = "loadCard";
+
+      const heading = document.createElement("h2");
+      heading.textContent = "The box could not be opened";
+
+      const text = document.createElement("div");
+      text.textContent = message;
+
+      const hint = document.createElement("p");
+      hint.textContent = "Check that WebGL is enabled and that the Three.js CDN is reachable, then reload.";
+
+      const reload = document.createElement("button");
+      reload.type = "button";
+      reload.textContent = "Reload";
+      reload.addEventListener("click", () => location.reload());
+
+      card.append(heading, text, hint, reload);
+      loading.appendChild(card);
+    };
+
+    window.setTimeout(() => {
+      if (!window.__BOX_READY && !window.__BOX_FAILED) {
+        window.showBoxFatal("The 3D modules did not finish loading.");
+      }
+    }, 15000);
+  </script>
+</head>
+<body>
+  <main id="game" aria-label="Interactive 3D puzzle box"></main>
+
+  <header id="titleBlock">
+    <h1>The Secret <span>Compartment Box</span></h1>
+    <p id="status" role="status" aria-live="polite">Loading the walnut box…</p>
+  </header>
+
+  <aside id="sidebar" aria-label="Game controls">
+    <section>
+      <h2>Controls</h2>
+      <p class="help">
+        Drag empty space to orbit · Wheel to zoom · Drag a brass grip to slide ·
+        Click a revealed find to collect. Right-drag to pan.
+      </p>
+      <div class="buttonGrid" aria-label="Inspection viewpoints">
+        <button type="button" data-view="front">Front view</button>
+        <button type="button" data-view="rear">Rear view</button>
+        <button type="button" data-view="top">Top view</button>
+        <button type="button" data-view="left">Left view</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Inventory</h2>
+      <div id="inventoryItems">Empty</div>
+      <button id="inventoryToken" type="button" aria-pressed="false" hidden>
+        Brass token
+      </button>
+      <button id="insertToken" type="button" hidden>
+        Insert selected token
+      </button>
+    </section>
+
+    <section>
+      <h2>Accessible Mechanism</h2>
+      <div class="buttonStack">
+        <button type="button" data-slider="A">Operate top cover</button>
+        <button type="button" data-slider="B">Operate left cover</button>
+        <button type="button" data-slider="C">Operate front drawer</button>
+        <button id="collectToken" type="button" hidden>Collect revealed token</button>
+        <button id="collectGem" type="button" hidden>Collect gemstone</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Inspection Notes</h2>
+      <ul id="clueNotes"></ul>
+    </section>
+
+    <div class="systemButtons">
+      <button id="resetButton" type="button">Reset</button>
+      <button id="soundButton" type="button">Sound: on</button>
+    </div>
+  </aside>
+
+  <div id="completion" role="status" aria-live="polite" hidden>
+    <strong>Puzzle complete</strong>
+    <span>You recovered the Aurora gem. The camera remains free; Reset restores the box.</span>
+  </div>
+
+  <div id="loading">
+    <div class="loadCard">
+      <h2>The Secret Compartment Box</h2>
+      <div>Loading procedural geometry and engravings…</div>
+    </div>
+  </div>
+
+  <noscript>This game requires JavaScript and WebGL.</noscript>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const STATES = Object.freeze({
+      TOP_READY: "TOP_READY",
+      SIDE_READY: "SIDE_READY",
+      TOKEN_AVAILABLE: "TOKEN_AVAILABLE",
+      TOKEN_HELD: "TOKEN_HELD",
+      INSERTING: "INSERTING",
+      DRAWER_READY: "DRAWER_READY",
+      GEM_AVAILABLE: "GEM_AVAILABLE",
+      COMPLETED: "COMPLETED"
+    });
+
+    const ui = {
+      status: document.getElementById("status"),
+      inventoryItems: document.getElementById("inventoryItems"),
+      inventoryToken: document.getElementById("inventoryToken"),
+      insertToken: document.getElementById("insertToken"),
+      collectToken: document.getElementById("collectToken"),
+      collectGem: document.getElementById("collectGem"),
+      clueNotes: document.getElementById("clueNotes"),
+      completion: document.getElementById("completion"),
+      reset: document.getElementById("resetButton"),
+      sound: document.getElementById("soundButton"),
+      sliderButtons: [...document.querySelectorAll("[data-slider]")],
+      viewButtons: [...document.querySelectorAll("[data-view]")]
+    };
+
+    let scene;
+    let camera;
+    let renderer;
+    let controls;
+    let canvas;
+    let boxGroup;
+    let tokenGroup;
+    let insertionToken;
+    let gemGroup;
+    let gemMesh;
+    let maxAnisotropy = 4;
+
+    let baseSolids = [];
+    let tokenHitMeshes = [];
+    let gemHitMeshes = [];
+
+    let gameState = STATES.TOP_READY;
+    let hasToken = false;
+    let tokenSelected = false;
+    let gemCollected = false;
+    let insertionAnim = null;
+    let pointerSession = null;
+    let epoch = 0;
+    let lastTime = performance.now();
+
+    const DEFAULT_VIEW = {
+      position: new THREE.Vector3(8.2, 7.0, 11.2),
+      target: new THREE.Vector3(0, 3.2, 0)
+    };
+
+    const panels = {
+      A: {
+        id: "A",
+        label: "top cover",
+        axis: new THREE.Vector3(1, 0, 0),
+        travel: 3.25,
+        progress: 0,
+        group: null,
+        material: null,
+        anim: null,
+        dragging: false,
+        flashUntil: 0
+      },
+      B: {
+        id: "B",
+        label: "left cover",
+        axis: new THREE.Vector3(0, -1, 0),
+        travel: 2.1,
+        progress: 0,
+        group: null,
+        material: null,
+        anim: null,
+        dragging: false,
+        flashUntil: 0
+      },
+      C: {
+        id: "C",
+        label: "front drawer",
+        axis: new THREE.Vector3(0, 0, 1),
+        travel: 1.85,
+        progress: 0,
+        group: null,
+        material: null,
+        anim: null,
+        dragging: false,
+        flashUntil: 0
+      }
+    };
+
+    const mats = {};
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+
+    const sound = {
+      context: null,
+      muted: false,
+      available: true,
+      lastSlideAt: 0,
+
+      ensure() {
+        if (this.muted || !this.available) return null;
+        try {
+          if (!this.context) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) {
+              this.available = false;
+              updateSoundButton();
+              return null;
+            }
+            this.context = new AudioContextClass();
+          }
+          if (this.context.state === "suspended") {
+            this.context.resume().catch(() => {});
+          }
+          return this.context;
+        } catch (error) {
+          this.available = false;
+          updateSoundButton();
+          return null;
+        }
+      },
+
+      tone(frequency, duration, type = "sine", volume = 0.025, delay = 0) {
+        const context = this.ensure();
+        if (!context) return;
+
+        const start = context.currentTime + delay;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(Math.max(0.0001, volume), start);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(start);
+        oscillator.stop(start + duration + 0.02);
+      },
+
+      detent() {
+        this.tone(174, 0.12, "triangle", 0.035);
+        this.tone(261, 0.16, "sine", 0.022, 0.055);
+      },
+
+      deny() {
+        this.tone(92, 0.11, "square", 0.014);
+      },
+
+      slide() {
+        const context = this.ensure();
+        if (!context) return;
+
+        const now = performance.now();
+        if (now - this.lastSlideAt < 80) return;
+        this.lastSlideAt = now;
+
+        const length = Math.floor(context.sampleRate * 0.065);
+        const buffer = context.createBuffer(1, length, context.sampleRate);
+        const data = buffer.getChannelData(0);
+
+        for (let i = 0; i < length; i++) {
+          const decay = 1 - i / length;
+          data[i] = (Math.random() * 2 - 1) * decay;
+        }
+
+        const source = context.createBufferSource();
+        const filter = context.createBiquadFilter();
+        const gain = context.createGain();
+
+        source.buffer = buffer;
+        filter.type = "bandpass";
+        filter.frequency.value = 520;
+        filter.Q.value = 0.7;
+        gain.gain.value = 0.016;
+
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(context.destination);
+        source.start();
+      },
+
+      complete() {
+        this.tone(261.63, 0.5, "sine", 0.026, 0);
+        this.tone(329.63, 0.5, "sine", 0.024, 0.13);
+        this.tone(392.0, 0.65, "sine", 0.024, 0.26);
+        this.tone(523.25, 0.8, "triangle", 0.02, 0.42);
+      }
+    };
+
+    init();
+
+    function init() {
+      try {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x151a20);
+        scene.fog = new THREE.Fog(0x151a20, 23, 48);
+
+        camera = new THREE.PerspectiveCamera(46, 1, 0.05, 90);
+        camera.position.copy(DEFAULT_VIEW.position);
+
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: "high-performance"
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.12;
+
+        canvas = renderer.domElement;
+        canvas.setAttribute("aria-label", "Walnut puzzle box. HTML mechanism controls are provided beside the scene.");
+        document.getElementById("game").appendChild(canvas);
+
+        maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+
+        controls = new OrbitControls(camera, canvas);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.075;
+        controls.minDistance = 4.8;
+        controls.maxDistance = 25;
+        controls.maxPolarAngle = Math.PI * 0.495;
+        controls.target.copy(DEFAULT_VIEW.target);
+        controls.update();
+
+        createMaterials();
+        createLights();
+        createEnvironment();
+        createPuzzleBox();
+        bindUI();
+        bindCanvas();
+
+        window.addEventListener("resize", onResize);
+        onResize();
+        resetGame(true);
+
+        canvas.addEventListener("webglcontextlost", event => {
+          event.preventDefault();
+          window.showBoxFatal("The WebGL context was lost. Reload to reinitialize the renderer.");
+        });
+
+        window.__BOX_READY = true;
+        document.getElementById("loading").hidden = true;
+        requestAnimationFrame(animate);
+      } catch (error) {
+        console.error(error);
+        window.showBoxFatal(`Initialization failed: ${error.message || error}`);
+      }
+    }
+
+    function createMaterials() {
+      mats.walnut = makeWoodMaterial("#57321f", 11, 0.72);
+      mats.walnutDark = makeWoodMaterial("#3b2419", 23, 0.55);
+      mats.panelA = makeWoodMaterial("#71452a", 37, 0.82);
+      mats.panelB = makeWoodMaterial("#653b25", 53, 0.76);
+      mats.panelC = makeWoodMaterial("#78492d", 71, 0.84);
+
+      mats.brass = new THREE.MeshStandardMaterial({
+        color: 0xc79b4d,
+        metalness: 0.72,
+        roughness: 0.3
+      });
+
+      mats.brassDark = new THREE.MeshStandardMaterial({
+        color: 0x765526,
+        metalness: 0.68,
+        roughness: 0.4
+      });
+
+      mats.recess = new THREE.MeshStandardMaterial({
+        color: 0x211812,
+        roughness: 0.9
+      });
+
+      mats.black = new THREE.MeshStandardMaterial({
+        color: 0x090a0b,
+        roughness: 0.82
+      });
+
+      mats.socketDark = new THREE.MeshStandardMaterial({
+        color: 0x29231b,
+        metalness: 0.5,
+        roughness: 0.55
+      });
+
+      mats.tokenInset = new THREE.MeshStandardMaterial({
+        color: 0x382713,
+        metalness: 0.5,
+        roughness: 0.5
+      });
+
+      mats.pedestal = new THREE.MeshStandardMaterial({
+        color: 0x282b2e,
+        metalness: 0.18,
+        roughness: 0.7
+      });
+
+      mats.floor = new THREE.MeshStandardMaterial({
+        color: 0x171b1e,
+        roughness: 0.96
+      });
+
+      mats.gem = new THREE.MeshPhysicalMaterial({
+        color: 0xa75cff,
+        emissive: 0x28003f,
+        emissiveIntensity: 0.42,
+        metalness: 0.05,
+        roughness: 0.12,
+        transmission: 0.3,
+        thickness: 0.65,
+        clearcoat: 1,
+        clearcoatRoughness: 0.08,
+        flatShading: true
+      });
+    }
+
+    function makeWoodMaterial(baseColor, seed, repeat) {
+      const texture = makeWoodTexture(baseColor, seed);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(repeat, repeat);
+
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: texture,
+        roughness: 0.64,
+        metalness: 0.02
+      });
+    }
+
+    function makeWoodTexture(baseColor, seed) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext("2d");
+
+      let state = seed >>> 0;
+      const random = () => {
+        state = (state * 1664525 + 1013904223) >>> 0;
+        return state / 4294967296;
+      };
+
+      const gradient = ctx.createLinearGradient(0, 0, 512, 0);
+      gradient.addColorStop(0, baseColor);
+      gradient.addColorStop(0.45, "#805037");
+      gradient.addColorStop(1, baseColor);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+
+      for (let i = 0; i < 230; i++) {
+        const y = random() * 512;
+        const amplitude = 2 + random() * 11;
+        const wavelength = 70 + random() * 180;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+
+        for (let x = 0; x <= 512; x += 16) {
+          const yy = y
+            + Math.sin(x / wavelength + random() * 0.25) * amplitude
+            + (random() - 0.5) * 2.2;
+          ctx.lineTo(x, yy);
+        }
+
+        ctx.strokeStyle = random() > 0.28
+          ? `rgba(35,14,7,${0.05 + random() * 0.16})`
+          : `rgba(244,188,125,${0.025 + random() * 0.055})`;
+        ctx.lineWidth = 0.4 + random() * 1.7;
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < 10; i++) {
+        const x = random() * 512;
+        const y = random() * 512;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 8 + random() * 20, 2 + random() * 5, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(32,12,6,0.17)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(8, maxAnisotropy);
+      return texture;
+    }
+
+    function createLights() {
+      scene.add(new THREE.HemisphereLight(0xbfd5e5, 0x302016, 1.45));
+
+      const key = new THREE.DirectionalLight(0xffe3b5, 3.0);
+      key.position.set(5, 11, 8);
+      key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.camera.left = -9;
+      key.shadow.camera.right = 9;
+      key.shadow.camera.top = 10;
+      key.shadow.camera.bottom = -7;
+      key.shadow.camera.near = 1;
+      key.shadow.camera.far = 30;
+      key.shadow.bias = -0.00025;
+      key.shadow.normalBias = 0.025;
+      key.target.position.set(0, 2.5, 0);
+      scene.add(key, key.target);
+
+      const rearFill = new THREE.DirectionalLight(0xa9c7ff, 1.25);
+      rearFill.position.set(-5, 7, -8);
+      scene.add(rearFill);
+
+      const frontFill = new THREE.PointLight(0xffc879, 22, 20, 2);
+      frontFill.position.set(-4, 6, 7);
+      scene.add(frontFill);
+    }
+
+    function createEnvironment() {
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), mats.floor);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+      baseSolids.push(floor);
+
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.25, 2.45, 0.28, 8),
+        mats.pedestal
+      );
+      base.position.y = 0.14;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      scene.add(base);
+      baseSolids.push(base);
+
+      boxMesh(scene, "Pedestal plinth", [3.4, 0.25, 2.4], [0, 0.37, 0], mats.pedestal);
+      boxMesh(scene, "Pedestal stem", [2.8, 2.0, 2.0], [0, 1.4, 0], mats.pedestal);
+      boxMesh(scene, "Pedestal cap", [3.7, 0.18, 2.55], [0, 2.42, 0], mats.walnutDark);
+      boxMesh(scene, "Pedestal brass inlay", [3.74, 0.035, 2.58], [0, 2.32, 0], mats.brassDark);
+    }
+
+    function createPuzzleBox() {
+      boxGroup = new THREE.Group();
+      boxGroup.name = "PuzzleBoxLocalOrigin";
+      boxGroup.position.y = 4;
+      scene.add(boxGroup);
+
+      // A hollow housing assembled from walls, not a solid obstructing block.
+      boxMesh(boxGroup, "Housing floor", [5, 0.28, 3.2], [0, -1.36, 0], mats.walnutDark);
+      boxMesh(boxGroup, "Right wall", [0.24, 2.7, 3.2], [2.38, 0, 0], mats.walnut);
+      boxMesh(boxGroup, "Rear wall", [4.52, 2.7, 0.22], [0, 0, -1.49], mats.walnut);
+
+      // Left wall with a real opening and a shallow token recess.
+      boxMesh(boxGroup, "Left upper rail bed", [0.24, 0.38, 3.2], [-2.36, 1.17, 0], mats.walnut);
+      boxMesh(boxGroup, "Left lower rail bed", [0.24, 0.38, 3.2], [-2.36, -1.17, 0], mats.walnut);
+      boxMesh(boxGroup, "Left front post", [0.24, 2.0, 0.28], [-2.36, 0, 1.45], mats.walnut);
+      boxMesh(boxGroup, "Left rear post", [0.24, 2.0, 0.28], [-2.36, 0, -1.45], mats.walnut);
+      boxMesh(boxGroup, "Token recess back", [0.12, 1.96, 2.62], [-2.22, 0, 0], mats.recess);
+
+      // Front wall built around the actual drawer opening.
+      boxMesh(boxGroup, "Front left section", [1.11, 2.7, 0.22], [-1.705, 0, 1.49], mats.walnut);
+      boxMesh(boxGroup, "Front right section", [1.11, 2.7, 0.22], [1.705, 0, 1.49], mats.walnut);
+      boxMesh(boxGroup, "Front lower drawer sill", [2.3, 0.25, 0.22], [0, -1.285, 1.49], mats.walnutDark);
+      boxMesh(boxGroup, "Front socket backing", [2.3, 1.66, 0.22], [0, 0.64, 1.49], mats.walnut);
+
+      // Recessed upper tray.
+      boxMesh(boxGroup, "Top tray floor", [4.52, 0.16, 2.75], [0, 1.15, 0], mats.walnutDark);
+      boxMesh(boxGroup, "Top rail left", [8.2, 0.06, 0.055], [0.45, 1.43, -1.47], mats.brassDark);
+      boxMesh(boxGroup, "Top rail right", [8.2, 0.06, 0.055], [0.45, 1.43, 1.47], mats.brassDark);
+
+      // Side-cover guide rails. Their lower ends remain clear of the pedestal.
+      boxMesh(boxGroup, "Side guide rear", [0.055, 4.2, 0.055], [-2.68, -1.0, -1.39], mats.brassDark);
+      boxMesh(boxGroup, "Side guide front", [0.055, 4.2, 0.055], [-2.68, -1.0, 1.39], mats.brassDark);
+
+      // Drawer runners.
+      boxMesh(boxGroup, "Drawer runner left", [0.055, 0.055, 1.9], [-1.17, -1.17, 0.67], mats.brassDark);
+      boxMesh(boxGroup, "Drawer runner right", [0.055, 0.055, 1.9], [1.17, -1.17, 0.67], mats.brassDark);
+
+      // Decorative front trim, kept outside the moving seams.
+      boxMesh(boxGroup, "Front left trim", [0.055, 2.48, 0.055], [-2.19, 0, 1.625], mats.brassDark);
+      boxMesh(boxGroup, "Front right trim", [0.055, 2.48, 0.055], [2.19, 0, 1.625], mats.brassDark);
+      boxMesh(boxGroup, "Front upper trim", [4.35, 0.05, 0.055], [0, 1.31, 1.625], mats.brassDark);
+
+      createClues();
+      createSocket();
+      createPanels();
+      createItems();
+    }
+
+    function createClues() {
+      // Rear plate and outward-facing top-view diagram.
+      boxMesh(
+        boxGroup,
+        "Rear engraving plate",
+        [3.55, 1.98, 0.025],
+        [0, 0.15, -1.613],
+        mats.recess
+      );
+
+      addCluePlane(
+        boxGroup,
+        3.35,
+        1.78,
+        [0, 0.15, -1.632],
+        [0, Math.PI, 0],
+        drawRearClue,
+        1024,
+        560
+      );
+
+      // Dark recessed insert beneath top cover A.
+      boxMesh(
+        boxGroup,
+        "Top clue insert",
+        [2.7, 0.018, 2.08],
+        [-0.98, 1.238, 0],
+        mats.recess
+      );
+
+      addCluePlane(
+        boxGroup,
+        2.55,
+        1.95,
+        [-0.98, 1.252, 0],
+        [-Math.PI / 2, 0, 0],
+        drawTopClue,
+        1024,
+        768
+      );
+
+      // Left recess plane: local texture-right is box-local +Z, toward the front.
+      addCluePlane(
+        boxGroup,
+        2.45,
+        1.65,
+        [-2.288, 0, 0],
+        [0, -Math.PI / 2, 0],
+        drawSideClue,
+        1024,
+        640
+      );
+    }
+
+    function addCluePlane(parent, width, height, position, rotation, draw, pixelWidth, pixelHeight) {
+      const texture = makeClueTexture(pixelWidth, pixelHeight, draw);
+      const material = new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        alphaTest: 0.015,
+        depthWrite: false,
+        side: THREE.FrontSide,
+        toneMapped: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      });
+
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+      plane.position.set(...position);
+      plane.rotation.set(...rotation);
+      plane.renderOrder = 3;
+      parent.add(plane);
+      return plane;
+    }
+
+    function makeClueTexture(width, height, draw) {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, width, height);
+      ctx.strokeStyle = "#f2d18d";
+      ctx.fillStyle = "#f7dfaa";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      draw(ctx, width, height);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(8, maxAnisotropy);
+      return texture;
+    }
+
+    function drawRearClue(ctx, width, height) {
+      ctx.lineWidth = 6;
+      ctx.font = "30px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TOP COVER · PLAN VIEW", width / 2, 47);
+
+      ctx.lineWidth = 7;
+      ctx.strokeRect(174, 82, 676, 358);
+
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 10]);
+      ctx.strokeRect(213, 119, 598, 278);
+      ctx.setLineDash([]);
+
+      ctx.lineWidth = 5;
+      ctx.strokeRect(228, 137, 486, 91);
+
+      drawCanvasArrow(ctx, 348, 182, 737, 182, 25);
+      ctx.font = "bold 27px system-ui, sans-serif";
+      ctx.fillText("+X", 746, 142);
+
+      ctx.font = "23px system-ui, sans-serif";
+      ctx.fillText("REAR EDGE", width / 2, 105);
+
+      // Unambiguous front reference: the front edge is the bottom of this plan.
+      ctx.beginPath();
+      ctx.moveTo(width / 2 - 28, 455);
+      ctx.lineTo(width / 2 + 28, 455);
+      ctx.lineTo(width / 2, 490);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.font = "bold 28px system-ui, sans-serif";
+      ctx.fillText("FRONT", width / 2, 535);
+
+      ctx.lineWidth = 3;
+      ctx.strokeRect(205, 263, 72, 52);
+      ctx.strokeRect(747, 263, 72, 52);
+    }
+
+    function drawTopClue(ctx, width) {
+      ctx.textAlign = "center";
+      ctx.font = "31px system-ui, sans-serif";
+      ctx.fillText("LEFT SIDE · ELEVATION", width / 2, 58);
+
+      ctx.lineWidth = 7;
+      ctx.strokeRect(178, 112, 668, 486);
+
+      ctx.lineWidth = 4;
+      ctx.strokeRect(217, 209, 122, 298);
+
+      for (let y = 238; y < 485; y += 42) {
+        ctx.beginPath();
+        ctx.moveTo(233, y);
+        ctx.lineTo(322, y + 23);
+        ctx.stroke();
+      }
+
+      drawCanvasArrow(ctx, 422, 225, 422, 529, 28);
+
+      ctx.font = "25px system-ui, sans-serif";
+      ctx.fillText("LEFT COVER", 327, 650);
+
+      ctx.font = "bold 25px system-ui, sans-serif";
+      ctx.fillText("FRONT", 745, 650);
+      drawCanvasArrow(ctx, 690, 617, 811, 617, 18);
+
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(846, 310);
+      ctx.lineTo(884, 355);
+      ctx.lineTo(846, 400);
+      ctx.stroke();
+    }
+
+    function drawSideClue(ctx, width) {
+      ctx.textAlign = "center";
+      ctx.font = "29px system-ui, sans-serif";
+      ctx.fillText("TOKEN · FRONT SOCKET", width / 2, 55);
+
+      ctx.lineWidth = 8;
+      drawCanvasHex(ctx, 215, 320, 104);
+      ctx.lineWidth = 4;
+      drawCanvasHex(ctx, 215, 320, 69);
+
+      drawCanvasArrow(ctx, 356, 320, 671, 320, 30);
+
+      ctx.lineWidth = 9;
+      drawCanvasHex(ctx, 799, 320, 94);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(799, 320, 49, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.font = "bold 26px system-ui, sans-serif";
+      ctx.fillText("FRONT", 799, 502);
+      drawCanvasArrow(ctx, 720, 547, 873, 547, 20);
+
+      ctx.font = "23px system-ui, sans-serif";
+      ctx.fillText("HEX TOKEN", 215, 502);
+    }
+
+    function drawCanvasArrow(ctx, x1, y1, x2, y2, head) {
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(
+        x2 - head * Math.cos(angle - Math.PI / 6),
+        y2 - head * Math.sin(angle - Math.PI / 6)
+      );
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(
+        x2 - head * Math.cos(angle + Math.PI / 6),
+        y2 - head * Math.sin(angle + Math.PI / 6)
+      );
+      ctx.stroke();
+    }
+
+    function drawCanvasHex(ctx, x, y, radius) {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const angle = Math.PI / 6 + i * Math.PI / 3;
+        const px = x + Math.cos(angle) * radius;
+        const py = y + Math.sin(angle) * radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+
+    function createSocket() {
+      const socketGroup = new THREE.Group();
+      socketGroup.position.set(0, 0.67, 0);
+      boxGroup.add(socketGroup);
+
+      const socket = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.43, 0.43, 0.12, 6),
+        mats.socketDark
+      );
+      socket.rotation.x = Math.PI / 2;
+      socket.position.z = 1.66;
+      socket.castShadow = true;
+      socketGroup.add(socket);
+
+      const inner = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.29, 0.29, 0.025, 6),
+        mats.black
+      );
+      inner.rotation.x = Math.PI / 2;
+      inner.position.z = 1.735;
+      socketGroup.add(inner);
+
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.43, 0.035, 8, 6),
+        mats.brass
+      );
+      ring.position.z = 1.745;
+      ring.castShadow = true;
+      socketGroup.add(ring);
+
+      for (const mesh of [socket, inner, ring]) {
+        mesh.userData.interaction = { type: "socket" };
+        baseSolids.push(mesh);
+      }
+    }
+
+    function createPanels() {
+      panels.A.material = mats.panelA;
+      panels.B.material = mats.panelB;
+      panels.C.material = mats.panelC;
+
+      // A: top cover, translation only along +X.
+      const top = new THREE.Group();
+      top.position.set(0, 1.59, 0);
+      boxGroup.add(top);
+      panels.A.group = top;
+
+      sliderBox("A", top, "Top cover panel", [4.94, 0.16, 3.04], [0, 0, 0], mats.panelA);
+      sliderBox("A", top, "Top brass grip", [0.62, 0.1, 0.2], [-2.12, 0.14, 0], mats.brass);
+
+      const topRivetGeometry = new THREE.SphereGeometry(0.045, 8, 6);
+      for (const x of [-2.2, 2.2]) {
+        for (const z of [-1.25, 1.25]) {
+          const rivet = new THREE.Mesh(topRivetGeometry, mats.brass);
+          rivet.position.set(x, 0.095, z);
+          rivet.castShadow = true;
+          top.add(rivet);
+          tagSliderMesh(rivet, "A");
+        }
+      }
+
+      // B: left cover, translation only along -Y.
+      const side = new THREE.Group();
+      side.position.set(-2.56, 0, 0);
+      boxGroup.add(side);
+      panels.B.group = side;
+
+      sliderBox("B", side, "Left side cover", [0.16, 2.08, 2.64], [0, 0, 0], mats.panelB);
+      sliderBox("B", side, "Left brass grip", [0.12, 0.42, 0.12], [-0.15, 0, 0.93], mats.brass);
+
+      const sideRivetGeometry = new THREE.SphereGeometry(0.04, 8, 6);
+      for (const y of [-0.82, 0.82]) {
+        for (const z of [-1.08, 1.08]) {
+          const rivet = new THREE.Mesh(sideRivetGeometry, mats.brass);
+          rivet.position.set(-0.095, y, z);
+          rivet.castShadow = true;
+          side.add(rivet);
+          tagSliderMesh(rivet, "B");
+        }
+      }
+
+      // C: an actual open-topped drawer box, translation only along +Z.
+      const drawer = new THREE.Group();
+      boxGroup.add(drawer);
+      panels.C.group = drawer;
+
+      sliderBox("C", drawer, "Drawer front", [2.22, 0.92, 0.16], [0, -0.69, 1.65], mats.panelC);
+      sliderBox("C", drawer, "Drawer grip", [0.68, 0.09, 0.12], [0, -0.69, 1.81], mats.brass);
+      sliderBox("C", drawer, "Drawer grip mount left", [0.06, 0.08, 0.14], [-0.24, -0.69, 1.76], mats.brassDark);
+      sliderBox("C", drawer, "Drawer grip mount right", [0.06, 0.08, 0.14], [0.24, -0.69, 1.76], mats.brassDark);
+      sliderBox("C", drawer, "Drawer bottom", [2.08, 0.12, 1.65], [0, -1.12, 0.68], mats.walnutDark);
+      sliderBox("C", drawer, "Drawer left wall", [0.1, 0.62, 1.65], [-1.0, -0.82, 0.68], mats.panelC);
+      sliderBox("C", drawer, "Drawer right wall", [0.1, 0.62, 1.65], [1.0, -0.82, 0.68], mats.panelC);
+      sliderBox("C", drawer, "Drawer back wall", [2.0, 0.62, 0.1], [0, -0.82, -0.12], mats.panelC);
+    }
+
+    function createItems() {
+      tokenGroup = createTokenAssembly();
+      tokenGroup.rotation.y = -Math.PI / 2;
+      tokenGroup.position.set(-2.37, 0.03, -0.62);
+      tokenGroup.visible = false;
+      boxGroup.add(tokenGroup);
+
+      tokenGroup.traverse(object => {
+        if (object.isMesh) {
+          object.userData.interaction = { type: "token" };
+          tokenHitMeshes.push(object);
+        }
+      });
+
+      insertionToken = createTokenAssembly();
+      insertionToken.scale.setScalar(0.82);
+      insertionToken.position.set(0, 0.67, 2.55);
+      insertionToken.visible = false;
+      boxGroup.add(insertionToken);
+
+      gemGroup = new THREE.Group();
+      gemGroup.position.set(0, -0.48, 0.72);
+      gemGroup.visible = false;
+      panels.C.group.add(gemGroup);
+
+      gemMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), mats.gem);
+      gemMesh.scale.y = 1.35;
+      gemMesh.castShadow = true;
+      gemMesh.userData.interaction = { type: "gem" };
+      gemGroup.add(gemMesh);
+      gemHitMeshes.push(gemMesh);
+
+      const gemLight = new THREE.PointLight(0xba72ff, 0.7, 2.2, 2);
+      gemLight.position.y = 0.18;
+      gemGroup.add(gemLight);
+
+      const gemBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.23, 0.3, 0.1, 6),
+        mats.brassDark
+      );
+      gemBase.position.y = -0.4;
+      gemBase.castShadow = true;
+      gemGroup.add(gemBase);
+    }
+
+    function createTokenAssembly() {
+      const group = new THREE.Group();
+      const shape = makeHexShape(0.32);
+
+      const geometry = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.08,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        bevelSize: 0.022,
+        bevelThickness: 0.018,
+        curveSegments: 1
+      });
+      geometry.translate(0, 0, -0.04);
+
+      const core = new THREE.Mesh(geometry, mats.brass);
+      core.castShadow = true;
+      group.add(core);
+
+      const inset = new THREE.Mesh(
+        new THREE.ShapeGeometry(makeHexShape(0.21)),
+        mats.tokenInset
+      );
+      inset.position.z = 0.108;
+      group.add(inset);
+
+      const points = [];
+      for (let i = 0; i < 6; i++) {
+        const angle = Math.PI / 6 + i * Math.PI / 3;
+        points.push(new THREE.Vector3(
+          Math.cos(angle) * 0.235,
+          Math.sin(angle) * 0.235,
+          0.115
+        ));
+      }
+
+      const line = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(points),
+        new THREE.LineBasicMaterial({ color: 0xffe2a1 })
+      );
+      group.add(line);
+      return group;
+    }
+
+    function makeHexShape(radius) {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < 6; i++) {
+        const angle = Math.PI / 6 + i * Math.PI / 3;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      return shape;
+    }
+
+    function boxMesh(parent, name, size, position, material, solid = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+      mesh.name = name;
+      mesh.position.set(...position);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      if (solid) baseSolids.push(mesh);
+      return mesh;
+    }
+
+    function sliderBox(id, parent, name, size, position, material) {
+      const mesh = boxMesh(parent, name, size, position, material, false);
+      tagSliderMesh(mesh, id);
+      return mesh;
+    }
+
+    function tagSliderMesh(mesh, id) {
+      mesh.userData.interaction = { type: "slider", id };
+      baseSolids.push(mesh);
+    }
+
+    function bindUI() {
+      ui.sliderButtons.forEach(button => {
+        button.addEventListener("click", () => openAccessibleSlider(button.dataset.slider));
+      });
+
+      ui.viewButtons.forEach(button => {
+        button.addEventListener("click", () => setInspectionView(button.dataset.view));
+      });
+
+      ui.reset.addEventListener("click", () => resetGame(false));
+      ui.inventoryToken.addEventListener("click", toggleInventoryToken);
+      ui.insertToken.addEventListener("click", attemptSocketInsertion);
+      ui.collectToken.addEventListener("click", collectToken);
+      ui.collectGem.addEventListener("click", collectGem);
+
+      ui.sound.addEventListener("click", () => {
+        sound.muted = !sound.muted;
+        if (!sound.muted) {
+          sound.ensure();
+          sound.tone(330, 0.09, "sine", 0.018);
+        }
+        updateSoundButton();
+      });
+
+      updateSoundButton();
+    }
+
+    function bindCanvas() {
+      canvas.addEventListener("pointerdown", onPointerDown, true);
+      canvas.addEventListener("pointermove", onPointerMove, true);
+      canvas.addEventListener("pointerup", onPointerUp, true);
+      canvas.addEventListener("pointercancel", onPointerCancel, true);
+      canvas.addEventListener("lostpointercapture", onLostPointerCapture);
+      canvas.addEventListener("pointerleave", () => {
+        if (!pointerSession) canvas.style.cursor = "grab";
+      });
+      window.addEventListener("blur", onWindowBlur);
+    }
+
+    function onPointerDown(event) {
+      if (event.button !== 0 || pointerSession || gameState === STATES.COMPLETED) return;
+
+      const hit = pickComponent(event);
+      const interaction = hit ? hit.interaction : null;
+
+      if (
+        interaction &&
+        interaction.type === "slider" &&
+        canOperateSlider(interaction.id) &&
+        !isPuzzleBusy()
+      ) {
+        if (beginSliderDrag(event, hit)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+      }
+
+      pointerSession = {
+        kind: "click",
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        moved: false,
+        key: interactionKey(interaction),
+        blocked: isPuzzleBusy()
+      };
+    }
+
+    function onPointerMove(event) {
+      if (pointerSession && pointerSession.pointerId === event.pointerId) {
+        if (pointerSession.kind === "slider") {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          updateSliderDrag(event);
+          return;
+        }
+
+        const distance = Math.hypot(
+          event.clientX - pointerSession.startX,
+          event.clientY - pointerSession.startY
+        );
+        if (distance > 6) pointerSession.moved = true;
+        return;
+      }
+
+      if (event.pointerType === "mouse" && !pointerSession) {
+        const hit = pickComponent(event);
+        if (hit && hit.interaction) {
+          canvas.style.cursor = hit.interaction.type === "slider" ? "grab" : "pointer";
+        } else {
+          canvas.style.cursor = "grab";
+        }
+      }
+    }
+
+    function onPointerUp(event) {
+      if (!pointerSession || pointerSession.pointerId !== event.pointerId) return;
+
+      if (pointerSession.kind === "slider") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        const session = pointerSession;
+        const panel = panels[session.id];
+        pointerSession = null;
+        panel.dragging = false;
+
+        releasePointer(event.pointerId);
+        controls.enabled = true;
+        canvas.style.cursor = "grab";
+        finishSliderDrag(panel);
+        return;
+      }
+
+      const session = pointerSession;
+      pointerSession = null;
+
+      const distance = Math.hypot(
+        event.clientX - session.startX,
+        event.clientY - session.startY
+      );
+
+      if (
+        !session.moved &&
+        distance <= 6 &&
+        !session.blocked &&
+        gameState !== STATES.COMPLETED &&
+        !isPuzzleBusy()
+      ) {
+        const hit = pickComponent(event);
+        const key = interactionKey(hit ? hit.interaction : null);
+        if (key && key === session.key) {
+          routeClick(hit.interaction);
+        }
+      }
+
+      controls.enabled = true;
+    }
+
+    function onPointerCancel(event) {
+      if (!pointerSession || pointerSession.pointerId !== event.pointerId) return;
+
+      if (pointerSession.kind === "slider") {
+        cancelSliderDrag();
+      } else {
+        pointerSession = null;
+        controls.enabled = true;
+      }
+    }
+
+    function onLostPointerCapture(event) {
+      if (
+        pointerSession &&
+        pointerSession.kind === "slider" &&
+        pointerSession.pointerId === event.pointerId
+      ) {
+        cancelSliderDrag();
+      }
+    }
+
+    function onWindowBlur() {
+      if (pointerSession && pointerSession.kind === "slider") {
+        cancelSliderDrag();
+      } else if (pointerSession) {
+        pointerSession = null;
+        controls.enabled = true;
+      }
+    }
+
+    function beginSliderDrag(event, hit) {
+      const id = hit.interaction.id;
+      const panel = panels[id];
+      const startPoint = hit.point.clone();
+
+      const origin = boxGroup.localToWorld(new THREE.Vector3());
+      const axisEnd = boxGroup.localToWorld(panel.axis.clone());
+      const axisWorld = axisEnd.sub(origin).normalize();
+
+      const projectedStart = startPoint.clone().project(camera);
+      const projectedEnd = startPoint.clone()
+        .addScaledVector(axisWorld, panel.travel)
+        .project(camera);
+
+      const screenTravel = Math.hypot(
+        (projectedEnd.x - projectedStart.x) * canvas.clientWidth * 0.5,
+        (projectedEnd.y - projectedStart.y) * canvas.clientHeight * 0.5
+      );
+
+      if (screenTravel < 48) {
+        setStatus("This travel is nearly edge-on. Orbit to a more side-on view, or use the HTML mechanism control.");
+        sound.deny();
+        return false;
+      }
+
+      const cameraDirection = new THREE.Vector3();
+      camera.getWorldDirection(cameraDirection);
+      const dragPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+        cameraDirection,
+        startPoint
+      );
+
+      pointerSession = {
+        kind: "slider",
+        id,
+        pointerId: event.pointerId,
+        startPoint,
+        startProgress: panel.progress,
+        axisWorld,
+        dragPlane
+      };
+
+      panel.dragging = true;
+
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch (error) {
+        pointerSession = null;
+        panel.dragging = false;
+        return false;
+      }
+
+      controls.enabled = false;
+      canvas.style.cursor = "grabbing";
+      sound.ensure();
+      sound.slide();
+      setStatus("Slide along the guide. Release near the far end to leave the cover open.");
+      updateUI();
+      return true;
+    }
+
+    function updateSliderDrag(event) {
+      const session = pointerSession;
+      const panel = panels[session.id];
+      setRayFromEvent(event);
+
+      const point = new THREE.Vector3();
+      if (!raycaster.ray.intersectPlane(session.dragPlane, point)) return;
+
+      const displacement = point.sub(session.startPoint);
+      const progress = THREE.MathUtils.clamp(
+        session.startProgress + displacement.dot(session.axisWorld) / panel.travel,
+        0,
+        1
+      );
+
+      if (Math.abs(progress - panel.progress) > 0.0001) {
+        panel.progress = progress;
+        updatePanelTransform(session.id);
+        sound.slide();
+      }
+    }
+
+    function finishSliderDrag(panel) {
+      sound.slide();
+
+      if (panel.progress >= 0.85) {
+        beginPanelAnimation(panel.id, 1, null, () => completeOpen(panel.id));
+      } else {
+        beginPanelAnimation(panel.id, 0, null, null);
+      }
+    }
+
+    function cancelSliderDrag() {
+      if (!pointerSession || pointerSession.kind !== "slider") return;
+
+      const session = pointerSession;
+      const panel = panels[session.id];
+      pointerSession = null;
+      panel.dragging = false;
+
+      releasePointer(session.pointerId);
+      controls.enabled = true;
+      canvas.style.cursor = "grab";
+
+      beginPanelAnimation(panel.id, 0, null, null);
+      setStatus("The interrupted cover returns smoothly to its closed seat.");
+    }
+
+    function releasePointer(pointerId) {
+      try {
+        if (canvas.hasPointerCapture(pointerId)) {
+          canvas.releasePointerCapture(pointerId);
+        }
+      } catch (error) {
+        // Capture may already have been released by the browser.
+      }
+    }
+
+    function pickComponent(event) {
+      setRayFromEvent(event);
+      scene.updateMatrixWorld(true);
+      camera.updateMatrixWorld();
+
+      const candidates = baseSolids.slice();
+
+      if (gameState === STATES.TOKEN_AVAILABLE && tokenGroup.visible) {
+        candidates.push(...tokenHitMeshes);
+      }
+
+      if (gameState === STATES.GEM_AVAILABLE && gemGroup.visible) {
+        candidates.push(...gemHitMeshes);
+      }
+
+      const hits = raycaster.intersectObjects([...new Set(candidates)], false);
+      if (!hits.length) return null;
+
+      // Only the nearest opaque hit is considered; nothing behind it is pickable.
+      const first = hits[0];
+      return {
+        point: first.point.clone(),
+        interaction: first.object.userData.interaction || null
+      };
+    }
+
+    function setRayFromEvent(event) {
+      const rect = canvas.getBoundingClientRect();
+      pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+    }
+
+    function interactionKey(interaction) {
+      if (!interaction) return null;
+      return interaction.type === "slider"
+        ? `slider:${interaction.id}`
+        : interaction.type;
+    }
+
+    function routeClick(interaction) {
+      if (!interaction || gameState === STATES.COMPLETED) return;
+
+      if (isPuzzleBusy()) {
+        setStatus("The mechanism is still moving.");
+        return;
+      }
+
+      if (interaction.type === "slider") {
+        if (canOperateSlider(interaction.id)) {
+          setStatus("Drag the brass grip along its guide to operate this cover.");
+        } else {
+          lockedFeedback(interaction.id);
+        }
+      } else if (interaction.type === "token") {
+        collectToken();
+      } else if (interaction.type === "gem") {
+        collectGem();
+      } else if (interaction.type === "socket") {
+        attemptSocketInsertion();
+      }
+    }
+
+    function canOperateSlider(id) {
+      if (isPuzzleBusy() || gameState === STATES.COMPLETED) return false;
+      if (id === "A") return gameState === STATES.TOP_READY && panels.A.progress < 1;
+      if (id === "B") return gameState === STATES.SIDE_READY && panels.B.progress < 1;
+      if (id === "C") return gameState === STATES.DRAWER_READY && panels.C.progress < 1;
+      return false;
+    }
+
+    function isPuzzleBusy() {
+      return Boolean(
+        insertionAnim ||
+        Object.values(panels).some(panel => panel.anim || panel.dragging)
+      );
+    }
+
+    function openAccessibleSlider(id) {
+      sound.ensure();
+
+      if (isPuzzleBusy()) {
+        setStatus("The mechanism is still moving.");
+        return;
+      }
+
+      if (!canOperateSlider(id)) {
+        lockedFeedback(id);
+        return;
+      }
+
+      setStatus(`The ${panels[id].label} begins to slide.`);
+      sound.slide();
+      beginPanelAnimation(id, 1, 760, () => completeOpen(id));
+    }
+
+    function lockedFeedback(id) {
+      if (gameState === STATES.COMPLETED) return;
+      panels[id].flashUntil = performance.now() + 320;
+      setStatus(`The ${panels[id].label} is held fast.`);
+      sound.deny();
+    }
+
+    function beginPanelAnimation(id, to, duration, onComplete) {
+      const panel = panels[id];
+      const distance = Math.abs(to - panel.progress);
+
+      panel.anim = {
+        from: panel.progress,
+        to,
+        start: performance.now(),
+        duration: duration ?? Math.max(180, 440 * distance),
+        onComplete,
+        epoch
+      };
+
+      updateUI();
+    }
+
+    function completeOpen(id) {
+      if (id === "A" && gameState === STATES.TOP_READY) {
+        gameState = STATES.SIDE_READY;
+        setStatus("The top cover locks open, exposing a recessed engraving.");
+        sound.detent();
+      } else if (id === "B" && gameState === STATES.SIDE_READY) {
+        gameState = STATES.TOKEN_AVAILABLE;
+        tokenGroup.visible = true;
+        setStatus("The left cover locks open. A brass object is exposed.");
+        sound.detent();
+      } else if (id === "C" && gameState === STATES.DRAWER_READY) {
+        gameState = STATES.GEM_AVAILABLE;
+        gemGroup.visible = true;
+        setStatus("The drawer locks open, revealing a violet gemstone.");
+        sound.detent();
+      }
+
+      updateUI();
+    }
+
+    function updatePanelTransform(id) {
+      const panel = panels[id];
+      if (id === "A") {
+        panel.group.position.x = panel.progress * panel.travel;
+      } else if (id === "B") {
+        panel.group.position.y = -panel.progress * panel.travel;
+      } else if (id === "C") {
+        panel.group.position.z = panel.progress * panel.travel;
+      }
+    }
+
+    function collectToken() {
+      sound.ensure();
+
+      if (
+        gameState !== STATES.TOKEN_AVAILABLE ||
+        panels.B.progress < 1 ||
+        !tokenGroup.visible ||
+        hasToken
+      ) {
+        setStatus("There is no loose token available to collect.");
+        sound.deny();
+        return;
+      }
+
+      tokenGroup.visible = false;
+      hasToken = true;
+      tokenSelected = false;
+      gameState = STATES.TOKEN_HELD;
+      setStatus("Brass token collected. Select it in the inventory before using it.");
+      sound.detent();
+      updateUI();
+    }
+
+    function toggleInventoryToken() {
+      if (gameState !== STATES.TOKEN_HELD || !hasToken || isPuzzleBusy()) return;
+
+      tokenSelected = !tokenSelected;
+      setStatus(tokenSelected ? "The brass token is selected." : "The brass token is deselected.");
+      sound.tone(tokenSelected ? 340 : 240, 0.08, "sine", 0.018);
+      updateUI();
+    }
+
+    function attemptSocketInsertion() {
+      sound.ensure();
+
+      if (gameState === STATES.INSERTING || gameState === STATES.DRAWER_READY ||
+          gameState === STATES.GEM_AVAILABLE || gameState === STATES.COMPLETED) {
+        setStatus("The socket is already filled.");
+        return;
+      }
+
+      if (gameState !== STATES.TOKEN_HELD || !hasToken) {
+        setStatus("The hexagonal socket is empty.");
+        sound.deny();
+        return;
+      }
+
+      if (!tokenSelected) {
+        setStatus("Select the brass token in your inventory first.");
+        sound.deny();
+        return;
+      }
+
+      if (isPuzzleBusy()) {
+        setStatus("The mechanism is still moving.");
+        return;
+      }
+
+      gameState = STATES.INSERTING;
+      hasToken = false;
+      tokenSelected = false;
+
+      insertionToken.visible = true;
+      insertionToken.position.set(0, 0.67, 2.55);
+      insertionToken.rotation.set(0, 0, -0.35);
+
+      insertionAnim = {
+        start: performance.now(),
+        duration: 900,
+        epoch
+      };
+
+      setStatus("The selected token slides toward the hexagonal socket…");
+      sound.slide();
+      updateUI();
+    }
+
+    function collectGem() {
+      sound.ensure();
+
+      if (
+        gameState !== STATES.GEM_AVAILABLE ||
+        panels.C.progress < 1 ||
+        !gemGroup.visible
+      ) {
+        setStatus("There is no gemstone available to collect.");
+        sound.deny();
+        return;
+      }
+
+      gemGroup.visible = false;
+      gemCollected = true;
+      gameState = STATES.COMPLETED;
+      setStatus("You recovered the Aurora gem. The Secret Compartment Box is complete.");
+      sound.complete();
+      updateUI();
+    }
+
+    function updateInsertion(now) {
+      if (!insertionAnim) return;
+
+      if (insertionAnim.epoch !== epoch) {
+        insertionAnim = null;
+        return;
+      }
+
+      const raw = Math.min(1, (now - insertionAnim.start) / insertionAnim.duration);
+      const eased = raw * raw * (3 - 2 * raw);
+
+      insertionToken.position.z = THREE.MathUtils.lerp(2.55, 1.72, eased);
+      insertionToken.rotation.z = THREE.MathUtils.lerp(-0.35, 0, eased);
+
+      if (raw >= 1) {
+        insertionAnim = null;
+        insertionToken.position.z = 1.72;
+        insertionToken.rotation.z = 0;
+        gameState = STATES.DRAWER_READY;
+        setStatus("A deep click answers from the front of the box.");
+        sound.detent();
+        updateUI();
+      }
+    }
+
+    function updatePanelAnimations(now) {
+      for (const panel of Object.values(panels)) {
+        const animation = panel.anim;
+        if (!animation) continue;
+
+        if (animation.epoch !== epoch) {
+          panel.anim = null;
+          continue;
+        }
+
+        const raw = Math.min(1, (now - animation.start) / animation.duration);
+        const eased = raw * raw * (3 - 2 * raw);
+        panel.progress = THREE.MathUtils.lerp(animation.from, animation.to, eased);
+        updatePanelTransform(panel.id);
+
+        if (raw >= 1) {
+          panel.progress = animation.to;
+          updatePanelTransform(panel.id);
+          panel.anim = null;
+          const callback = animation.onComplete;
+          updateUI();
+          if (callback) callback();
+        }
+      }
+    }
+
+    function updatePanelFlashes(now) {
+      for (const panel of Object.values(panels)) {
+        if (!panel.material) continue;
+
+        if (now < panel.flashUntil) {
+          panel.material.emissive.setHex(0x6a2d0b);
+          panel.material.emissiveIntensity = 0.25 + 0.3 * (0.5 + 0.5 * Math.sin(now * 0.055));
+        } else if (panel.material.emissiveIntensity !== 0) {
+          panel.material.emissive.setHex(0x000000);
+          panel.material.emissiveIntensity = 0;
+        }
+      }
+    }
+
+    function setInspectionView(name) {
+      const views = {
+        front: {
+          position: [0, 4.9, 11.5],
+          target: [0, 3.4, 0.8],
+          label: "Front view"
+        },
+        rear: {
+          position: [0, 4.9, -10.8],
+          target: [0, 3.8, -1.3],
+          label: "Rear view"
+        },
+        top: {
+          position: [0.01, 13.2, 0.01],
+          target: [0, 3.8, 0],
+          label: "Top view"
+        },
+        left: {
+          position: [-10.5, 4.5, 3.2],
+          target: [-1.8, 3.2, 0],
+          label: "Left view"
+        }
+      };
+
+      const view = views[name];
+      if (!view) return;
+
+      camera.position.set(...view.position);
+      controls.target.set(...view.target);
+      controls.enabled = true;
+      controls.update();
+      setStatus(`${view.label}. Inspect the visible surfaces and engravings.`);
+    }
+
+    function updateUI() {
+      ui.inventoryToken.hidden = !hasToken;
+      ui.inventoryToken.setAttribute("aria-pressed", String(tokenSelected));
+      ui.inventoryToken.textContent = tokenSelected
+        ? "Brass token — selected"
+        : "Brass token — select";
+
+      ui.inventoryItems.textContent = hasToken
+        ? ""
+        : gemCollected
+          ? "Aurora gem"
+          : "Empty";
+
+      ui.insertToken.hidden = gameState !== STATES.TOKEN_HELD;
+      ui.collectToken.hidden = gameState !== STATES.TOKEN_AVAILABLE;
+      ui.collectGem.hidden = gameState !== STATES.GEM_AVAILABLE;
+      ui.completion.hidden = gameState !== STATES.COMPLETED;
+
+      for (const button of ui.sliderButtons) {
+        const id = button.dataset.slider;
+        const panel = panels[id];
+        const available = canOperateSlider(id);
+
+        if (panel.progress >= 1) {
+          button.textContent = `${capitalize(panel.label)} — open`;
+        } else if (available) {
+          button.textContent = `Open ${panel.label}`;
+        } else {
+          button.textContent = `${capitalize(panel.label)} — locked`;
+        }
+
+        button.disabled = gameState === STATES.COMPLETED;
+        button.setAttribute("aria-disabled", String(!available));
+      }
+
+      const notes = [
+        "Rear engraving: a plan view labels the rear and front edges; its arrow directs the top cover toward the box’s right (+X)."
+      ];
+
+      if (gameState !== STATES.TOP_READY && panels.A.progress >= 1) {
+        notes.push("Exposed top recess: an elevation of the left side shows its cover sliding downward.");
+      }
+
+      if (
+        gameState !== STATES.TOP_READY &&
+        gameState !== STATES.SIDE_READY &&
+        panels.B.progress >= 1
+      ) {
+        notes.push("Exposed left recess: a hexagonal token is linked by an arrow to the matching socket at the front.");
+      }
+
+      ui.clueNotes.replaceChildren();
+      for (const note of notes) {
+        const item = document.createElement("li");
+        item.textContent = note;
+        ui.clueNotes.appendChild(item);
+      }
+    }
+
+    function updateSoundButton() {
+      if (!sound.available) {
+        ui.sound.textContent = "Sound unavailable";
+        ui.sound.disabled = true;
+      } else {
+        ui.sound.textContent = sound.muted ? "Sound: off" : "Sound: on";
+      }
+    }
+
+    function setStatus(message) {
+      ui.status.textContent = message;
+    }
+
+    function capitalize(text) {
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    function resetGame(initial) {
+      epoch++;
+      resetPointerInteraction();
+      insertionAnim = null;
+
+      gameState = STATES.TOP_READY;
+      hasToken = false;
+      tokenSelected = false;
+      gemCollected = false;
+
+      for (const panel of Object.values(panels)) {
+        panel.anim = null;
+        panel.dragging = false;
+        panel.progress = 0;
+        panel.flashUntil = 0;
+        updatePanelTransform(panel.id);
+
+        if (panel.material) {
+          panel.material.emissive.setHex(0x000000);
+          panel.material.emissiveIntensity = 0;
+        }
+      }
+
+      tokenGroup.visible = false;
+      tokenGroup.rotation.set(0, -Math.PI / 2, 0);
+      tokenGroup.scale.set(1, 1, 1);
+
+      insertionToken.visible = false;
+      insertionToken.position.set(0, 0.67, 2.55);
+      insertionToken.rotation.set(0, 0, 0);
+
+      gemGroup.visible = false;
+      gemGroup.position.set(0, -0.48, 0.72);
+      gemGroup.rotation.set(0, 0, 0);
+
+      controls.enabled = true;
+      setDefaultView();
+      updateUI();
+
+      setStatus(initial
+        ? "Inspect the walnut box. Drag empty space to orbit and examine its surfaces."
+        : "The box has been restored to its initial state.");
+    }
+
+    function resetPointerInteraction() {
+      const session = pointerSession;
+      pointerSession = null;
+
+      if (session) {
+        if (session.kind === "slider") {
+          panels[session.id].dragging = false;
+        }
+        releasePointer(session.pointerId);
+      }
+
+      if (controls) controls.enabled = true;
+      if (canvas) canvas.style.cursor = "grab";
+    }
+
+    function setDefaultView() {
+      camera.position.copy(DEFAULT_VIEW.position);
+      controls.target.copy(DEFAULT_VIEW.target);
+      controls.update();
+    }
+
+    function onResize() {
+      if (!renderer || !camera) return;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      camera.aspect = width / Math.max(1, height);
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height, false);
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const delta = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      updatePanelAnimations(now);
+      updateInsertion(now);
+      updatePanelFlashes(now);
+
+      if (gemGroup.visible && gameState === STATES.GEM_AVAILABLE) {
+        gemGroup.rotation.y += delta * 0.9;
+        gemGroup.position.y = -0.48 + Math.sin(now * 0.0022) * 0.025;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+  </script>
+</body>
+</html>

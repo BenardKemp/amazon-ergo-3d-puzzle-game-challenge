@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Labyrinth of Brass</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f5e8c8;
+      --muted: #c8b998;
+      --brass: #d2ad5b;
+      --panel: rgba(24, 17, 12, 0.91);
+      --line: rgba(222, 183, 105, 0.35);
+      --danger: #ffb4a8;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: #130e0a;
+      color: var(--ink);
+      font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 8px 11px;
+      background: linear-gradient(#3b2d1d, #271c12);
+      color: var(--ink);
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { border-color: #e4c477; background: #493720; }
+    button:focus-visible { outline: 3px solid #f3d47f; outline-offset: 2px; }
+    button:disabled { opacity: 0.43; cursor: not-allowed; }
+    button[aria-pressed="true"] { border-color: #f1ce78; box-shadow: inset 0 0 0 1px #f1ce78; }
+    #viewport { position: fixed; inset: 0; }
+    #viewport canvas { display: block; width: 100%; height: 100%; outline: none; }
+    .panel {
+      position: fixed;
+      z-index: 5;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--panel);
+      box-shadow: 0 8px 28px rgba(0,0,0,.32);
+      backdrop-filter: blur(7px);
+    }
+    #brand {
+      position: fixed;
+      z-index: 5;
+      top: 14px;
+      left: 18px;
+      pointer-events: none;
+      text-shadow: 0 2px 5px #000;
+    }
+    #brand h1 {
+      margin: 0;
+      color: #f2d58d;
+      font: 700 clamp(22px, 3vw, 36px)/1.1 Georgia, serif;
+      letter-spacing: .035em;
+    }
+    #brand p { margin: 5px 0 0; color: var(--muted); }
+    #help { left: 16px; top: 100px; width: 285px; }
+    #side { right: 16px; top: 92px; width: 275px; }
+    #help h2, #side h2 {
+      margin: 0 0 8px;
+      color: #e8c778;
+      font: 700 16px Georgia, serif;
+    }
+    #help p { margin: 7px 0; color: #ddd0b4; }
+    #help .note { color: var(--muted); font-size: 12px; }
+    .camera-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .status-line { display: flex; justify-content: space-between; gap: 8px; margin: 5px 0; }
+    .status-line span:first-child { color: var(--muted); }
+    #statusText { min-height: 42px; margin: 10px 0; color: #fff0c9; }
+    #operateHint { min-height: 34px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+    #dock {
+      position: fixed;
+      z-index: 6;
+      left: 50%;
+      bottom: 15px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      max-width: calc(100vw - 28px);
+      padding: 11px 14px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--panel);
+      box-shadow: 0 8px 30px rgba(0,0,0,.42);
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 58px);
+      grid-template-rows: repeat(2, 40px);
+      gap: 5px;
+    }
+    .dpad button { padding: 5px; }
+    .dpad [data-dir="N"] { grid-column: 2; grid-row: 1; }
+    .dpad [data-dir="W"] { grid-column: 1; grid-row: 2; }
+    .dpad [data-dir="S"] { grid-column: 2; grid-row: 2; }
+    .dpad [data-dir="E"] { grid-column: 3; grid-row: 2; }
+    .dock-actions { display: grid; gap: 6px; min-width: 205px; }
+    .dock-secondary { display: flex; gap: 6px; }
+    .dock-secondary button { flex: 1; }
+    #completion, #fatal {
+      position: fixed;
+      z-index: 30;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(8, 5, 3, .76);
+    }
+    .dialog {
+      width: min(480px, 94vw);
+      padding: 26px;
+      border: 1px solid #c79d4d;
+      border-radius: 14px;
+      background: #21170f;
+      box-shadow: 0 20px 70px #000;
+      text-align: center;
+    }
+    .dialog h2 { margin-top: 0; color: #e7c675; font: 700 28px Georgia, serif; }
+    .dialog button { margin: 6px; }
+    #fatal .dialog { border-color: #b85f50; text-align: left; }
+    #fatalTitle { color: #ffb4a8; }
+    #fatalDetail { white-space: pre-wrap; overflow-wrap: anywhere; color: #eadbc2; }
+    .small { font-size: 12px; color: var(--muted); }
+    @media (max-width: 900px) {
+      #help { display: none; }
+      #side { top: 82px; width: 235px; }
+    }
+    @media (max-height: 720px) {
+      #help { top: 82px; }
+      #help p { margin: 4px 0; }
+      #side { top: 76px; }
+      #dock { bottom: 8px; }
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script>
+    window.__labyrinthReady = false;
+    window.__labyrinthFailed = false;
+    window.showLabyrinthFatal = function(title, detail) {
+      window.__labyrinthFailed = true;
+      const box = document.getElementById("fatal");
+      document.getElementById("fatalTitle").textContent = title;
+      document.getElementById("fatalDetail").textContent = detail;
+      box.hidden = false;
+    };
+    window.addEventListener("error", function(event) {
+      if (window.__labyrinthReady || window.__labyrinthFailed) return;
+      const resource = event.target && event.target !== window &&
+        (event.target.tagName === "SCRIPT" || event.target.tagName === "LINK");
+      if (resource) {
+        window.showLabyrinthFatal(
+          "A required script could not be loaded",
+          "Check your internet connection and access to cdn.jsdelivr.net, then reload. Three.js r170 is required."
+        );
+      }
+    }, true);
+    setTimeout(function() {
+      if (!window.__labyrinthReady && !window.__labyrinthFailed) {
+        window.showLabyrinthFatal(
+          "The Labyrinth did not finish loading",
+          "Check CDN/network access, WebGL support, and the browser console. Serve this file through a local HTTP server."
+        );
+      }
+    }, 12000);
+  </script>
+</head>
+<body>
+  <main id="gameShell">
+    <div id="viewport" aria-label="Interactive three-dimensional brass maze"></div>
+
+    <header id="brand">
+      <h1>The Labyrinth of Brass</h1>
+      <p>An antique kinematic marble mechanism</p>
+    </header>
+
+    <section id="help" class="panel" aria-label="Instructions">
+      <h2>How to play</h2>
+      <p>Guide the silver marble from the northwest entrance to the southeast exit socket.</p>
+      <p>Rest on <strong>A/Sun</strong> at (0,2) or <strong>B/Moon</strong> at (4,3), then use <strong>Operate Gate</strong>. Stations never toggle automatically.</p>
+      <p>After the release settles, explicitly open the drawer and collect the amethyst.</p>
+      <p class="note"><strong>Camera:</strong> drag to orbit, wheel to zoom. Direction buttons and arrow keys remain board-relative: north is −Z, east is +X.</p>
+      <p class="note">Motion is deterministic, cell-based kinematic animation with elapsed-time easing—not a rigid-body physics simulation.</p>
+    </section>
+
+    <aside id="side" class="panel" aria-label="Game status and camera">
+      <h2>Mechanism</h2>
+      <div class="status-line"><span>Phase</span><strong id="phaseLabel">Ready</strong></div>
+      <div class="status-line"><span>Accepted actions</span><strong id="actionCount">0</strong></div>
+      <div class="status-line"><span>Gate A / Sun</span><strong id="gateAState">Closed</strong></div>
+      <div class="status-line"><span>Gate B / Moon</span><strong id="gateBState">Closed</strong></div>
+      <div class="status-line"><span>Drawer</span><strong id="drawerState">Locked</strong></div>
+      <p id="statusText" role="status" aria-live="polite">The marble awaits at the entrance.</p>
+      <h2>Camera</h2>
+      <div class="camera-grid">
+        <button type="button" data-camera="front">Front</button>
+        <button type="button" data-camera="top">Top</button>
+        <button type="button" data-camera="rear">Rear</button>
+        <button type="button" data-camera="overview">Overview</button>
+      </div>
+      <p class="small">Top view is north-up and east-right, without mirroring.</p>
+    </aside>
+
+    <section id="dock" aria-label="Game controls">
+      <div class="dpad" aria-label="Board-relative directions">
+        <button type="button" data-dir="N" aria-label="Move north">N ↑</button>
+        <button type="button" data-dir="W" aria-label="Move west">W ←</button>
+        <button type="button" data-dir="S" aria-label="Move south">S ↓</button>
+        <button type="button" data-dir="E" aria-label="Move east">E →</button>
+      </div>
+      <div class="dock-actions">
+        <button type="button" id="operateBtn" disabled>Operate Gate</button>
+        <div id="operateHint">Settle on a matching station.</div>
+        <button type="button" id="openDrawerBtn" disabled>Open Drawer</button>
+        <button type="button" id="collectBtn" disabled>Collect Amethyst</button>
+      </div>
+      <div class="dock-actions dock-secondary">
+        <button type="button" id="resetBtn">Reset</button>
+        <button type="button" id="muteBtn" aria-pressed="false">Mute</button>
+      </div>
+    </section>
+
+    <div id="completion" hidden role="dialog" aria-modal="true" aria-labelledby="completionTitle">
+      <div class="dialog">
+        <h2 id="completionTitle">Amethyst Recovered</h2>
+        <p id="completionText"></p>
+        <p>The labyrinth can be played again from its exact initial state.</p>
+        <button type="button" id="completionReset">Reset the Labyrinth</button>
+      </div>
+    </div>
+
+    <div id="fatal" hidden role="alert">
+      <div class="dialog">
+        <h2 id="fatalTitle">Initialization failure</h2>
+        <div id="fatalDetail"></div>
+        <p>Use a current desktop browser, enable WebGL, and serve the file over local HTTP.</p>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    // -------------------------------------------------------------------------
+    // Canonical topology and pure logical model
+    // -------------------------------------------------------------------------
+    const SIZE = 5;
+    const SPACING = 1.2;
+    const MARBLE_RADIUS = 0.18;
+    const DIRECTIONS = Object.freeze({
+      N: Object.freeze([0, -1]),
+      E: Object.freeze([1, 0]),
+      S: Object.freeze([0, 1]),
+      W: Object.freeze([-1, 0])
+    });
+
+    const rawEdges = [
+      [[0,0],[1,0],"O"], [[1,0],[2,0],"O"], [[2,0],[2,1],"O"],
+      [[2,1],[3,1],"A"], [[3,1],[4,1],"O"], [[4,1],[4,2],"O"],
+      [[4,2],[3,2],"O"], [[3,2],[3,3],"O"], [[3,3],[2,3],"B"],
+      [[2,3],[2,4],"O"], [[2,4],[3,4],"O"], [[3,4],[4,4],"O"],
+      [[0,0],[0,1],"O"], [[0,1],[0,2],"O"], [[0,2],[1,2],"O"],
+      [[1,2],[1,1],"O"], [[0,2],[0,3],"O"], [[0,3],[0,4],"O"],
+      [[0,4],[1,4],"O"], [[1,4],[1,3],"O"], [[2,0],[3,0],"O"],
+      [[3,0],[4,0],"O"], [[2,1],[2,2],"O"], [[4,2],[4,3],"O"]
+    ];
+
+    function edgeKey(x, z, nx, nz) {
+      const a = `${x},${z}`;
+      const b = `${nx},${nz}`;
+      return a < b ? `${a}|${b}` : `${b}|${a}`;
+    }
+
+    const passages = new Map();
+    for (const [a, b, type] of rawEdges) {
+      const [x, z] = a;
+      const [nx, nz] = b;
+      const adjacent = Math.abs(x - nx) + Math.abs(z - nz) === 1;
+      const inside = [x, z, nx, nz].every(v => Number.isInteger(v) && v >= 0 && v < SIZE);
+      if (!adjacent || !inside || !["O", "A", "B"].includes(type)) {
+        throw new Error("Invalid authoritative passage entry.");
+      }
+      const key = edgeKey(x, z, nx, nz);
+      if (passages.has(key)) throw new Error(`Duplicate passage: ${key}`);
+      passages.set(key, Object.freeze({ a: Object.freeze([...a]), b: Object.freeze([...b]), type }));
+    }
+    if (passages.size !== 24) throw new Error("The maze must contain exactly 24 passages.");
+
+    function isValidState(state) {
+      if (!Array.isArray(state) || state.length !== 3) return false;
+      for (let i = 0; i < 3; i++) {
+        if (!Object.prototype.hasOwnProperty.call(state, i) || !Number.isInteger(state[i])) return false;
+      }
+      const [x, z, gateMask] = state;
+      return x >= 0 && x < SIZE && z >= 0 && z < SIZE && gateMask >= 0 && gateMask <= 3;
+    }
+
+    function isExit(state) {
+      return isValidState(state) && state[0] === 4 && state[1] === 4;
+    }
+
+    function applyAction(state, action) {
+      if (!isValidState(state)) throw new TypeError("Invalid state: expected [x, z, gateMask].");
+      if (typeof action !== "string" || !["N", "E", "S", "W", "TOGGLE"].includes(action)) {
+        throw new Error(`Invalid action: ${String(action)}`);
+      }
+      if (isExit(state)) return null;
+
+      const [x, z, gateMask] = state;
+      if (action === "TOGGLE") {
+        if (x === 0 && z === 2) return [x, z, gateMask ^ 1];
+        if (x === 4 && z === 3) return [x, z, gateMask ^ 2];
+        return null;
+      }
+
+      const [dx, dz] = DIRECTIONS[action];
+      const nx = x + dx;
+      const nz = z + dz;
+      if (nx < 0 || nx >= SIZE || nz < 0 || nz >= SIZE) return null;
+
+      const passage = passages.get(edgeKey(x, z, nx, nz));
+      if (!passage) return null;
+      if (passage.type === "A" && !(gateMask & 1)) return null;
+      if (passage.type === "B" && !(gateMask & 2)) return null;
+      return [nx, nz, gateMask];
+    }
+
+    let gameState = [0, 0, 0];
+    let phase = "READY";
+    let actionCount = 0;
+
+    window.puzzleDebug = Object.freeze({
+      isValidState,
+      isExit,
+      applyAction,
+      getState: () => gameState.slice(),
+      getPhase: () => phase,
+      getActionCount: () => actionCount
+    });
+
+    // -------------------------------------------------------------------------
+    // DOM, renderer, and shared visual state
+    // -------------------------------------------------------------------------
+    const $ = id => document.getElementById(id);
+    const viewport = $("viewport");
+    const statusText = $("statusText");
+    const operateBtn = $("operateBtn");
+    const openDrawerBtn = $("openDrawerBtn");
+    const collectBtn = $("collectBtn");
+    const muteBtn = $("muteBtn");
+    const directionButtons = [...document.querySelectorAll("[data-dir]")];
+    const cameraButtons = [...document.querySelectorAll("[data-camera]")];
+
+    let renderer, scene, camera, controls;
+    let boardGroup, marbleRig, marbleMesh, socketRing, releaseLever, lockBolt;
+    let linkageBar, linkageWheelA, linkageWheelB;
+    let drawerGroup, gemGroup, gemOuter;
+    let moveAnim = null, gateAnim = null, releaseAnim = null, drawerAnim = null;
+    let epoch = 0;
+    let gemCollected = false;
+    let lastTime = performance.now();
+
+    const gates = {};
+    const MAT = {};
+    const occlusionMeshes = [];
+    const gemPickMeshes = [];
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const rollQuaternion = new THREE.Quaternion();
+    const DRAWER_CLOSED_Z = 2.62;
+    const DRAWER_TRAVEL = 1.55;
+    const GATE_OPEN_Y = 0.94;
+
+    let audioContext = null;
+    let muted = false;
+    let pointerStart = null;
+    let gameEngaged = false;
+
+    const phaseNames = {
+      READY: "Ready",
+      MOVING: "Marble rolling",
+      GATE_MOVING: "Gate moving",
+      RELEASING: "Exit release",
+      UNLOCKED: "Drawer unlocked",
+      OPENING: "Drawer opening",
+      OPEN: "Drawer open",
+      COMPLETED: "Completed"
+    };
+
+    function cellX(x) { return (x - 2) * SPACING; }
+    function cellZ(z) { return (z - 2) * SPACING; }
+    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+    function smooth(u) { return u * u * (3 - 2 * u); }
+    function stationAt(x, z) {
+      if (x === 0 && z === 2) return { type: "A", name: "Sun", bit: 1 };
+      if (x === 4 && z === 3) return { type: "B", name: "Moon", bit: 2 };
+      return null;
+    }
+
+    function setStatus(text) { statusText.textContent = text; }
+
+    // -------------------------------------------------------------------------
+    // Procedural artwork
+    // -------------------------------------------------------------------------
+    let randomSeed = 0x51a7c3;
+    function rnd() {
+      randomSeed = (Math.imul(randomSeed, 1664525) + 1013904223) >>> 0;
+      return randomSeed / 4294967296;
+    }
+
+    function canvasTexture(width, height, painter) {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas 2D is unavailable for procedural artwork.");
+      painter(ctx, width, height);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      return texture;
+    }
+
+    function makeWoodTexture() {
+      const texture = canvasTexture(512, 512, (ctx, w, h) => {
+        const gradient = ctx.createLinearGradient(0, 0, w, 0);
+        gradient.addColorStop(0, "#352014");
+        gradient.addColorStop(.28, "#5a3520");
+        gradient.addColorStop(.55, "#422718");
+        gradient.addColorStop(1, "#28170f");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 180; i++) {
+          const y = rnd() * h;
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(${20 + rnd() * 35},${10 + rnd() * 18},7,${0.08 + rnd() * 0.18})`;
+          ctx.lineWidth = .5 + rnd() * 2.4;
+          for (let x = 0; x <= w; x += 8) {
+            const yy = y + Math.sin(x * .025 + i) * (2 + rnd() * 3);
+            if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+          }
+          ctx.stroke();
+        }
+      });
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(2, 2);
+      return texture;
+    }
+
+    function makeBrassTexture() {
+      const texture = canvasTexture(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = "#a87d35";
+        ctx.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 2) {
+          const light = 85 + Math.floor(rnd() * 45);
+          ctx.fillStyle = `rgba(${light + 55},${light + 30},${light},0.12)`;
+          ctx.fillRect(0, y, w, 1);
+        }
+      });
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      return texture;
+    }
+
+    function drawSun(ctx, x, y, radius) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.strokeStyle = "#ffe5a0";
+      ctx.fillStyle = "#ffe5a0";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * .48, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * radius * .68, Math.sin(a) * radius * .68);
+        ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawMoon(ctx, x, y, radius) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "#e7e5ff";
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#211a18";
+      ctx.beginPath();
+      ctx.arc(radius * .38, -radius * .16, radius * .88, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function makeStationTexture(letter, name) {
+      return canvasTexture(512, 512, (ctx, w, h) => {
+        ctx.fillStyle = "#21180f";
+        ctx.fillRect(0, 0, w, h);
+        ctx.beginPath();
+        ctx.arc(256, 256, 242, 0, Math.PI * 2);
+        ctx.fillStyle = "#342516";
+        ctx.fill();
+        ctx.lineWidth = 18;
+        ctx.strokeStyle = "#d9b65f";
+        ctx.stroke();
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(256, 256, 207, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#fff0bd";
+        ctx.textAlign = "center";
+        ctx.font = "bold 92px Georgia";
+        ctx.fillText(letter, 256, 128);
+        if (letter === "A") drawSun(ctx, 256, 258, 66);
+        else drawMoon(ctx, 256, 258, 62);
+        ctx.fillStyle = "#f5d886";
+        ctx.font = "bold 40px Georgia";
+        ctx.fillText(name.toUpperCase(), 256, 421);
+      });
+    }
+
+    function makePlaqueTexture(letter, name) {
+      return canvasTexture(256, 256, (ctx) => {
+        ctx.fillStyle = "#21170e";
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = "#e0ba61";
+        ctx.lineWidth = 9;
+        ctx.strokeRect(8, 8, 240, 240);
+        ctx.fillStyle = "#ffe8a6";
+        ctx.textAlign = "center";
+        ctx.font = "bold 66px Georgia";
+        ctx.fillText(letter, 128, 88);
+        if (letter === "A") drawSun(ctx, 128, 142, 31);
+        else drawMoon(ctx, 128, 142, 29);
+        ctx.fillStyle = "#f1cf7c";
+        ctx.font = "bold 25px Georgia";
+        ctx.fillText(name.toUpperCase(), 128, 220);
+      });
+    }
+
+    function makeEngravingTexture() {
+      return canvasTexture(1200, 240, (ctx, w, h) => {
+        ctx.fillStyle = "#21170f";
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#b78b42";
+        ctx.lineWidth = 5;
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe8ae";
+        ctx.font = "bold 43px Georgia";
+        ctx.fillText("REST THE MARBLE ON A MATCHING STATION", w / 2, 78);
+        ctx.fillText("THEN OPERATE ITS GATE", w / 2, 137);
+        ctx.fillStyle = "#d9ba75";
+        ctx.font = "31px Georgia";
+        ctx.fillText("A = SUN     •     B = MOON", w / 2, 198);
+      });
+    }
+
+    function makeTitleTexture() {
+      return canvasTexture(1024, 256, (ctx, w, h) => {
+        ctx.fillStyle = "#25190f";
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#c39a4c";
+        ctx.lineWidth = 7;
+        ctx.strokeRect(9, 9, w - 18, h - 18);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#f0d184";
+        ctx.font = "bold 67px Georgia";
+        ctx.fillText("THE LABYRINTH", w / 2, 105);
+        ctx.font = "42px Georgia";
+        ctx.fillText("OF BRASS", w / 2, 178);
+      });
+    }
+
+    function makeMarbleTexture() {
+      return canvasTexture(512, 256, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, "#f4f7f7");
+        g.addColorStop(.45, "#aeb9bf");
+        g.addColorStop(1, "#e8eeee");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 1800; i++) {
+          const v = 130 + Math.floor(rnd() * 110);
+          ctx.fillStyle = `rgba(${v},${v},${v},0.08)`;
+          ctx.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);
+        }
+        ctx.strokeStyle = "rgba(38,61,79,0.72)";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(0, 150);
+        ctx.bezierCurveTo(120, 55, 260, 225, 512, 100);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255,255,255,0.6)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 158);
+        ctx.bezierCurveTo(120, 63, 260, 233, 512, 108);
+        ctx.stroke();
+      });
+    }
+
+    function createMaterials() {
+      const wood = makeWoodTexture();
+      const brass = makeBrassTexture();
+      MAT.walnut = new THREE.MeshStandardMaterial({ map: wood, color: 0x9b7458, roughness: .64 });
+      MAT.walnutDark = new THREE.MeshStandardMaterial({ map: wood, color: 0x664533, roughness: .72 });
+      MAT.brass = new THREE.MeshStandardMaterial({
+        map: brass, color: 0xc49a4a, metalness: .78, roughness: .32
+      });
+      MAT.brassBright = new THREE.MeshStandardMaterial({
+        color: 0xe0ba60, metalness: .72, roughness: .25
+      });
+      MAT.darkBrass = new THREE.MeshStandardMaterial({
+        color: 0x5c411d, metalness: .7, roughness: .43
+      });
+      MAT.dark = new THREE.MeshStandardMaterial({ color: 0x100c09, roughness: .92 });
+      MAT.silver = new THREE.MeshStandardMaterial({
+        map: makeMarbleTexture(), color: 0xdde5e8, metalness: .86, roughness: .2
+      });
+      MAT.stationA = new THREE.MeshBasicMaterial({ map: makeStationTexture("A", "Sun"), toneMapped: false });
+      MAT.stationB = new THREE.MeshBasicMaterial({ map: makeStationTexture("B", "Moon"), toneMapped: false });
+      MAT.plaqueA = new THREE.MeshBasicMaterial({ map: makePlaqueTexture("A", "Sun"), toneMapped: false });
+      MAT.plaqueB = new THREE.MeshBasicMaterial({ map: makePlaqueTexture("B", "Moon"), toneMapped: false });
+      MAT.engraving = new THREE.MeshBasicMaterial({ map: makeEngravingTexture(), toneMapped: false });
+      MAT.title = new THREE.MeshBasicMaterial({ map: makeTitleTexture(), toneMapped: false });
+      MAT.socket = new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: .35, roughness: .4 });
+      MAT.amethyst = new THREE.MeshPhysicalMaterial({
+        color: 0x8d42c7, emissive: 0x240536, emissiveIntensity: .5,
+        metalness: .12, roughness: .12, transmission: .28, thickness: .5,
+        transparent: true, opacity: .96, flatShading: true
+      });
+    }
+
+    function addMesh(parent, geometry, material, position = [0, 0, 0], occluder = true) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(...position);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      if (occluder) occlusionMeshes.push(mesh);
+      return mesh;
+    }
+
+    function addBox(parent, size, position, material, occluder = true) {
+      return addMesh(parent, new THREE.BoxGeometry(...size), material, position, occluder);
+    }
+
+    // -------------------------------------------------------------------------
+    // Cabinet, actual drawer cavity, rear engraving, and independent drawer
+    // -------------------------------------------------------------------------
+    function buildCabinet() {
+      addBox(scene, [7.0, .18, 6.8], [0, -1.08, 0], MAT.walnutDark);
+      addBox(scene, [.18, .9, 6.8], [-3.45, -.61, 0], MAT.walnut);
+      addBox(scene, [.18, .9, 6.8], [3.45, -.61, 0], MAT.walnut);
+      addBox(scene, [7.0, .9, .18], [0, -.61, -3.35], MAT.walnut);
+
+      // Split front and top/bottom rails leave a real drawer opening.
+      addBox(scene, [2.325, .9, .18], [-2.3375, -.61, 3.35], MAT.walnut);
+      addBox(scene, [2.325, .9, .18], [2.3375, -.61, 3.35], MAT.walnut);
+      addBox(scene, [2.35, .16, .18], [0, -.17, 3.35], MAT.walnutDark);
+      addBox(scene, [2.35, .16, .18], [0, -1.0, 3.35], MAT.walnutDark);
+
+      // Fixed cavity surfaces: the drawer is not a solid decorative block.
+      addBox(scene, [2.3, .06, 1.45], [0, -.96, 2.62], MAT.dark);
+      addBox(scene, [2.3, .06, 1.45], [0, -.22, 2.62], MAT.dark);
+      addBox(scene, [.06, .68, 1.45], [-1.16, -.58, 2.62], MAT.dark);
+      addBox(scene, [.06, .68, 1.45], [1.16, -.58, 2.62], MAT.dark);
+      addBox(scene, [2.3, .68, .06], [0, -.58, 1.91], MAT.dark);
+
+      const title = addMesh(scene, new THREE.PlaneGeometry(1.8, .45), MAT.title, [-2.3, -.51, 3.446], false);
+      title.castShadow = false;
+
+      const engraving = addMesh(
+        scene, new THREE.PlaneGeometry(3.2, .55), MAT.engraving, [0, -.5, -3.446], false
+      );
+      engraving.rotation.y = Math.PI;
+      engraving.castShadow = false;
+
+      lockBolt = addBox(scene, [.38, .08, .08], [0, -.17, 3.48], MAT.brassBright);
+      lockBolt.userData.restX = 0;
+
+      const table = addMesh(
+        scene,
+        new THREE.PlaneGeometry(80, 80),
+        new THREE.MeshStandardMaterial({ color: 0x17110d, roughness: .94 }),
+        [0, -1.18, 0]
+      );
+      table.rotation.x = -Math.PI / 2;
+      table.castShadow = false;
+    }
+
+    function buildDrawer() {
+      drawerGroup = new THREE.Group();
+      drawerGroup.position.set(0, 0, DRAWER_CLOSED_Z);
+      scene.add(drawerGroup);
+
+      addBox(drawerGroup, [2.2, .08, 1.35], [0, -.88, 0], MAT.walnutDark);
+      addBox(drawerGroup, [.08, .46, 1.35], [-1.06, -.62, 0], MAT.walnut);
+      addBox(drawerGroup, [.08, .46, 1.35], [1.06, -.62, 0], MAT.walnut);
+      addBox(drawerGroup, [2.2, .46, .08], [0, -.62, -.64], MAT.walnut);
+
+      const front = addBox(drawerGroup, [2.3, .62, .12], [0, -.57, .69], MAT.walnut);
+      front.userData.sceneAction = "drawer";
+      addBox(drawerGroup, [1.75, .035, .025], [0, -.39, .758], MAT.brassBright, false);
+      addBox(drawerGroup, [1.75, .035, .025], [0, -.75, .758], MAT.brassBright, false);
+
+      const knob = addMesh(
+        drawerGroup, new THREE.SphereGeometry(.095, 24, 16), MAT.brassBright, [0, -.56, .81]
+      );
+      knob.userData.sceneAction = "drawer";
+
+      gemGroup = new THREE.Group();
+      gemGroup.position.set(0, -.57, 0);
+      drawerGroup.add(gemGroup);
+
+      gemOuter = addMesh(
+        gemGroup, new THREE.OctahedronGeometry(.28, 0), MAT.amethyst, [0, 0, 0], false
+      );
+      gemOuter.scale.set(.78, 1.28, .78);
+      gemOuter.userData.sceneAction = "gem";
+      gemPickMeshes.push(gemOuter);
+
+      const facetLines = addMesh(
+        gemGroup,
+        new THREE.OctahedronGeometry(.283, 0),
+        new THREE.MeshBasicMaterial({
+          color: 0xebc8ff, wireframe: true, transparent: true, opacity: .2, toneMapped: false
+        }),
+        [0, 0, 0],
+        false
+      );
+      facetLines.scale.copy(gemOuter.scale);
+      facetLines.castShadow = false;
+
+      const glow = new THREE.PointLight(0xb46cff, .55, 1.7);
+      glow.position.y = .12;
+      gemGroup.add(glow);
+    }
+
+    // -------------------------------------------------------------------------
+    // Maze architecture, derived from the same canonical passage map
+    // -------------------------------------------------------------------------
+    function addWallBetween(a, b) {
+      const eastWest = a[0] !== b[0];
+      const mx = (cellX(a[0]) + cellX(b[0])) / 2;
+      const mz = (cellZ(a[1]) + cellZ(b[1])) / 2;
+      const size = eastWest ? [.12, .52, SPACING + .12] : [SPACING + .12, .52, .12];
+      addBox(boardGroup, size, [mx, .26, mz], MAT.brass);
+      const capSize = eastWest ? [.145, .035, SPACING + .14] : [SPACING + .14, .035, .145];
+      addBox(boardGroup, capSize, [mx, .535, mz], MAT.brassBright, false);
+    }
+
+    function addOuterWall(x, z, alongX) {
+      const size = alongX ? [SPACING + .12, .52, .12] : [.12, .52, SPACING + .12];
+      addBox(boardGroup, size, [x, .26, z], MAT.brass);
+      const capSize = alongX ? [SPACING + .14, .035, .145] : [.145, .035, SPACING + .14];
+      addBox(boardGroup, capSize, [x, .535, z], MAT.brassBright, false);
+    }
+
+    function createGate(type, a, b) {
+      const group = new THREE.Group();
+      group.position.set(
+        (cellX(a[0]) + cellX(b[0])) / 2,
+        0,
+        (cellZ(a[1]) + cellZ(b[1])) / 2
+      );
+      if (a[0] !== b[0]) group.rotation.y = Math.PI / 2;
+      boardGroup.add(group);
+
+      addBox(group, [.12, 1.5, .17], [-.54, .75, 0], MAT.darkBrass);
+      addBox(group, [.12, 1.5, .17], [.54, .75, 0], MAT.darkBrass);
+      addBox(group, [1.2, .12, .2], [0, 1.5, 0], MAT.brass);
+      addBox(group, [.2, .12, .22], [-.54, 1.59, 0], MAT.brassBright, false);
+      addBox(group, [.2, .12, .22], [.54, 1.59, 0], MAT.brassBright, false);
+
+      const plaqueMaterial = type === "A" ? MAT.plaqueA : MAT.plaqueB;
+      const front = addMesh(group, new THREE.PlaneGeometry(.36, .36), plaqueMaterial, [0, 1.5, .106], false);
+      front.castShadow = false;
+      const rear = addMesh(group, new THREE.PlaneGeometry(.36, .36), plaqueMaterial, [0, 1.5, -.106], false);
+      rear.rotation.y = Math.PI;
+      rear.castShadow = false;
+
+      const panel = new THREE.Group();
+      group.add(panel);
+      for (let i = 0; i < 5; i++) {
+        addBox(panel, [.045, .62, .055], [-.36 + i * .18, .32, 0], MAT.brassBright, false);
+      }
+      addBox(panel, [.94, .06, .075], [0, .04, 0], MAT.brass);
+      addBox(panel, [.94, .06, .075], [0, .61, 0], MAT.brass);
+
+      gates[type] = { type, panel, frame: group, open: false };
+    }
+
+    function addStation(x, z, material) {
+      const px = cellX(x);
+      const pz = cellZ(z);
+      const base = addMesh(
+        boardGroup, new THREE.CylinderGeometry(.45, .45, .006, 64), MAT.darkBrass, [px, -.003, pz]
+      );
+      base.castShadow = false;
+      const face = addMesh(boardGroup, new THREE.CircleGeometry(.41, 64), material, [px, .0015, pz]);
+      face.rotation.x = -Math.PI / 2;
+      face.castShadow = false;
+    }
+
+    function buildBoard() {
+      boardGroup = new THREE.Group();
+      scene.add(boardGroup);
+
+      addBox(boardGroup, [6.45, .06, 6.45], [0, -.23, 0], MAT.darkBrass);
+      addBox(boardGroup, [6.35, .2, 6.35], [0, -.1, 0], MAT.walnut);
+
+      // Every internal boundary is resolved through the canonical map.
+      for (let z = 0; z < SIZE; z++) {
+        for (let x = 0; x < SIZE; x++) {
+          if (x < SIZE - 1) {
+            const record = passages.get(edgeKey(x, z, x + 1, z));
+            if (!record) addWallBetween([x, z], [x + 1, z]);
+            else if (record.type === "A" || record.type === "B") createGate(record.type, [x, z], [x + 1, z]);
+          }
+          if (z < SIZE - 1) {
+            const record = passages.get(edgeKey(x, z, x, z + 1));
+            if (!record) addWallBetween([x, z], [x, z + 1]);
+            else if (record.type === "A" || record.type === "B") createGate(record.type, [x, z], [x, z + 1]);
+          }
+        }
+      }
+
+      // Closed outer perimeter, including overlapping corner segments.
+      for (let i = 0; i < SIZE; i++) {
+        addOuterWall(cellX(i), -3.0, true);
+        addOuterWall(cellX(i), 3.0, true);
+        addOuterWall(-3.0, cellZ(i), false);
+        addOuterWall(3.0, cellZ(i), false);
+      }
+
+      addStation(0, 2, MAT.stationA);
+      addStation(4, 3, MAT.stationB);
+
+      // Exit socket.
+      const exitX = cellX(4);
+      const exitZ = cellZ(4);
+      const socketWell = addMesh(
+        boardGroup, new THREE.CircleGeometry(.28, 64), MAT.socket, [exitX, .002, exitZ]
+      );
+      socketWell.rotation.x = -Math.PI / 2;
+      socketWell.castShadow = false;
+      socketRing = addMesh(
+        boardGroup, new THREE.TorusGeometry(.26, .027, 12, 64), MAT.brassBright, [exitX, .026, exitZ]
+      );
+      socketRing.rotation.x = Math.PI / 2;
+      const outerSocketRing = addMesh(
+        boardGroup, new THREE.TorusGeometry(.32, .012, 8, 64), MAT.darkBrass, [exitX, .012, exitZ], false
+      );
+      outerSocketRing.rotation.x = Math.PI / 2;
+
+      // Decorative gate linkage on the rear raised rail.
+      linkageBar = addMesh(
+        boardGroup, new THREE.CylinderGeometry(.027, .027, 5.3, 12), MAT.brass, [0, .72, -2.84], false
+      );
+      linkageBar.rotation.z = Math.PI / 2;
+      linkageWheelA = addMesh(
+        boardGroup, new THREE.TorusGeometry(.18, .025, 8, 32), MAT.brassBright, [-2.35, .72, -2.84], false
+      );
+      linkageWheelB = addMesh(
+        boardGroup, new THREE.TorusGeometry(.18, .025, 8, 32), MAT.brassBright, [2.35, .72, -2.84], false
+      );
+
+      // Decorative exit release lever.
+      releaseLever = new THREE.Group();
+      releaseLever.position.set(2.72, .04, 1.55);
+      boardGroup.add(releaseLever);
+      addMesh(releaseLever, new THREE.CylinderGeometry(.12, .15, .1, 24), MAT.darkBrass, [0, .05, 0]);
+      addBox(releaseLever, [.07, .07, .58], [0, .24, .13], MAT.brassBright);
+      addMesh(releaseLever, new THREE.SphereGeometry(.075, 18, 12), MAT.brassBright, [0, .24, .44], false);
+
+      marbleRig = new THREE.Group();
+      boardGroup.add(marbleRig);
+      marbleMesh = addMesh(
+        marbleRig, new THREE.SphereGeometry(MARBLE_RADIUS, 48, 32), MAT.silver
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Camera, input, and accessible HTML alternatives
+    // -------------------------------------------------------------------------
+    const cameraViews = {
+      front:    { p: [0, 4.5, 10.5], t: [0, -.3, .3], up: [0, 1, 0] },
+      top:      { p: [0, 11, 0],     t: [0, 0, 0],    up: [0, 0, -1] },
+      rear:     { p: [0, 4.0, -10.4],t: [0, -.35, -.4],up: [0, 1, 0] },
+      overview: { p: [8.2, 8.2, 10.8],t:[0, -.25, 0], up: [0, 1, 0] }
+    };
+
+    function setCamera(name) {
+      const view = cameraViews[name];
+      if (!view) return;
+      camera.up.set(...view.up);
+      camera.position.set(...view.p);
+      controls.target.set(...view.t);
+      camera.lookAt(controls.target);
+      controls.update();
+      for (const button of cameraButtons) {
+        button.setAttribute("aria-pressed", String(button.dataset.camera === name));
+      }
+    }
+
+    function requestAction(action) {
+      if (phase !== "READY") {
+        setStatus("The mechanism is busy; competing input was not queued.");
+        return;
+      }
+
+      let next;
+      try {
+        next = applyAction(gameState, action);
+      } catch (error) {
+        console.error(error);
+        setStatus("The control mechanism rejected a malformed request.");
+        return;
+      }
+
+      if (!next) {
+        if (action === "TOGGLE") {
+          setStatus("No matching gate control is available on this cell.");
+        } else {
+          const names = { N: "north", E: "east", S: "south", W: "west" };
+          setStatus(`The ${names[action]} boundary is closed.`);
+        }
+        playDenied();
+        return;
+      }
+
+      if (action === "TOGGLE") startGateToggle(next);
+      else startMove(action, next);
+    }
+
+    function startMove(direction, next) {
+      const [sx, sz] = gameState;
+      const [dxCell, dzCell] = DIRECTIONS[direction];
+      const startPosition = marbleRig.position.clone();
+      const endPosition = new THREE.Vector3(cellX(next[0]), MARBLE_RADIUS, cellZ(next[1]));
+
+      gameState = next;
+      actionCount++;
+      phase = "MOVING";
+      moveAnim = {
+        epoch,
+        start: performance.now(),
+        duration: 550,
+        startPosition,
+        endPosition,
+        startQuaternion: marbleMesh.quaternion.clone(),
+        axis: new THREE.Vector3(dzCell, 0, -dxCell).normalize(),
+        dx: dxCell,
+        dz: dzCell
+      };
+
+      const names = { N: "north", E: "east", S: "south", W: "west" };
+      setStatus(`The marble rolls ${names[direction]}.`);
+      playMove();
+      updateUI();
+    }
+
+    function startGateToggle(next) {
+      const station = stationAt(gameState[0], gameState[1]);
+      if (!station) return;
+      const gate = gates[station.type];
+      const opening = Boolean(next[2] & station.bit);
+
+      gameState = next;
+      actionCount++;
+      phase = "GATE_MOVING";
+      gateAnim = {
+        epoch,
+        start: performance.now(),
+        duration: 950,
+        gate,
+        from: gate.panel.position.y,
+        to: opening ? GATE_OPEN_Y : 0,
+        opening,
+        station
+      };
+      setStatus(`${opening ? "Opening" : "Closing"} remote gate ${station.type} / ${station.name}.`);
+      playGate(opening);
+      updateUI();
+    }
+
+    function requestDrawerOpen() {
+      if (phase !== "UNLOCKED") {
+        if (phase === "OPEN" || phase === "COMPLETED") setStatus("The drawer is already fully open.");
+        else if (phase === "OPENING") setStatus("The drawer is still opening.");
+        else setStatus("The exit release must finish before the drawer can open.");
+        return;
+      }
+      phase = "OPENING";
+      drawerAnim = { epoch, start: performance.now(), duration: 1300 };
+      setStatus("The released drawer slides outward.");
+      playDrawer();
+      updateUI();
+    }
+
+    function requestCollect() {
+      if (phase !== "OPEN" || gemCollected) {
+        if (phase === "COMPLETED") setStatus("The amethyst has already been collected.");
+        else setStatus("The amethyst can be collected only after the drawer fully opens.");
+        return;
+      }
+      gemCollected = true;
+      phase = "COMPLETED";
+      gemGroup.visible = false;
+      setStatus(`Amethyst collected in ${actionCount} accepted actions.`);
+      $("completionText").textContent =
+        `You recovered the amethyst in ${actionCount} accepted movement/gate actions.`;
+      $("completion").hidden = false;
+      playGem();
+      updateUI();
+      $("completionReset").focus({ preventScroll: true });
+    }
+
+    function handleSceneClick(event) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      scene.updateMatrixWorld(true);
+      raycaster.setFromCamera(pointerNDC, camera);
+
+      // Hidden reward geometry is not pickable. The nearest solid hit must own
+      // the interaction, preventing clicks through the board or drawer.
+      const candidates = occlusionMeshes.slice();
+      if (phase === "OPEN" && !gemCollected) candidates.push(...gemPickMeshes);
+      const hits = raycaster.intersectObjects(candidates, false);
+      if (!hits.length) return;
+
+      const action = hits[0].object.userData.sceneAction;
+      if (action === "drawer") requestDrawerOpen();
+      else if (action === "gem") requestCollect();
+    }
+
+    function bindEvents() {
+      for (const button of directionButtons) {
+        button.addEventListener("click", () => requestAction(button.dataset.dir));
+      }
+      for (const button of cameraButtons) {
+        button.addEventListener("click", () => setCamera(button.dataset.camera));
+      }
+
+      operateBtn.addEventListener("click", () => {
+        ensureAudio();
+        requestAction("TOGGLE");
+      });
+      openDrawerBtn.addEventListener("click", requestDrawerOpen);
+      collectBtn.addEventListener("click", requestCollect);
+      $("resetBtn").addEventListener("click", resetGame);
+      $("completionReset").addEventListener("click", resetGame);
+
+      muteBtn.addEventListener("click", () => {
+        ensureAudio();
+        muted = !muted;
+        muteBtn.textContent = muted ? "Unmute" : "Mute";
+        muteBtn.setAttribute("aria-pressed", String(muted));
+        if (!muted) tone(440, .07, "sine", .025);
+      });
+
+      document.addEventListener("pointerdown", ensureAudio, { once: true, passive: true });
+      document.addEventListener("pointerdown", event => {
+        if ($("gameShell").contains(event.target)) gameEngaged = true;
+      }, true);
+      document.addEventListener("focusin", event => {
+        if ($("gameShell").contains(event.target)) gameEngaged = true;
+      });
+
+      const keyDirections = {
+        ArrowUp: "N", ArrowRight: "E", ArrowDown: "S", ArrowLeft: "W"
+      };
+      window.addEventListener("keydown", event => {
+        const direction = keyDirections[event.key];
+        if (!direction) return;
+        const engaged = gameEngaged || $("gameShell").contains(document.activeElement);
+        if (!engaged) return;
+        event.preventDefault();
+        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+        ensureAudio();
+        requestAction(direction);
+      }, { passive: false });
+
+      renderer.domElement.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        gameEngaged = true;
+        pointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId };
+        renderer.domElement.focus({ preventScroll: true });
+        ensureAudio();
+      });
+      renderer.domElement.addEventListener("pointerup", event => {
+        if (!pointerStart || event.pointerId !== pointerStart.id || event.button !== 0) return;
+        const distance = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
+        pointerStart = null;
+        if (distance <= 6) handleSceneClick(event);
+      });
+      renderer.domElement.addEventListener("pointercancel", () => { pointerStart = null; });
+
+      window.addEventListener("resize", onResize, { passive: true });
+    }
+
+    function onResize() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      camera.aspect = width / Math.max(1, height);
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height, false);
+    }
+
+    // -------------------------------------------------------------------------
+    // UI and full reset
+    // -------------------------------------------------------------------------
+    function updateUI() {
+      $("phaseLabel").textContent = phaseNames[phase] || phase;
+      $("actionCount").textContent = String(actionCount);
+      $("gateAState").textContent = gameState[2] & 1 ? "Open" : "Closed";
+      $("gateBState").textContent = gameState[2] & 2 ? "Open" : "Closed";
+
+      const station = stationAt(gameState[0], gameState[1]);
+      const canOperate = phase === "READY" && Boolean(station);
+      operateBtn.disabled = !canOperate;
+      if (station) {
+        operateBtn.textContent = `Operate Gate ${station.type} · ${station.name}`;
+        $("operateHint").textContent = canOperate
+          ? `Matching ${station.type}/${station.name} control available here.`
+          : "The marble must be settled on this station.";
+      } else {
+        operateBtn.textContent = "Operate Gate";
+        $("operateHint").textContent = "Settle on A/Sun or B/Moon.";
+      }
+
+      for (const button of directionButtons) button.disabled = phase !== "READY";
+
+      openDrawerBtn.disabled = phase !== "UNLOCKED";
+      openDrawerBtn.textContent =
+        phase === "OPENING" ? "Opening Drawer…" :
+        (phase === "OPEN" || phase === "COMPLETED") ? "Drawer Open" : "Open Drawer";
+
+      collectBtn.disabled = phase !== "OPEN";
+      collectBtn.textContent = phase === "COMPLETED" ? "Amethyst Collected" : "Collect Amethyst";
+
+      $("drawerState").textContent =
+        phase === "COMPLETED" ? "Amethyst collected" :
+        phase === "OPEN" ? "Open" :
+        phase === "OPENING" ? "Opening" :
+        phase === "UNLOCKED" ? "Unlocked" : "Locked";
+    }
+
+    function resetGame() {
+      epoch++;
+      gameState = [0, 0, 0];
+      phase = "READY";
+      actionCount = 0;
+      moveAnim = null;
+      gateAnim = null;
+      releaseAnim = null;
+      drawerAnim = null;
+      gemCollected = false;
+
+      boardGroup.position.set(0, 0, 0);
+      boardGroup.rotation.set(0, 0, 0);
+
+      marbleRig.position.set(cellX(0), MARBLE_RADIUS, cellZ(0));
+      marbleMesh.quaternion.identity();
+      marbleMesh.visible = true;
+
+      for (const gate of Object.values(gates)) {
+        gate.panel.position.y = 0;
+        gate.open = false;
+      }
+      linkageBar.rotation.set(0, 0, Math.PI / 2);
+      linkageWheelA.rotation.set(0, 0, 0);
+      linkageWheelB.rotation.set(0, 0, 0);
+
+      releaseLever.rotation.set(0, 0, 0);
+      socketRing.rotation.set(Math.PI / 2, 0, 0);
+      lockBolt.position.x = lockBolt.userData.restX;
+
+      drawerGroup.position.set(0, 0, DRAWER_CLOSED_Z);
+      gemGroup.position.set(0, -.57, 0);
+      gemGroup.rotation.set(0, 0, 0);
+      gemGroup.visible = true;
+      $("completion").hidden = true;
+
+      setCamera("overview");
+      setStatus("The marble awaits at the entrance.");
+      updateUI();
+    }
+
+    // -------------------------------------------------------------------------
+    // Single elapsed-time animation loop
+    // -------------------------------------------------------------------------
+    function beginRelease(now) {
+      phase = "RELEASING";
+      releaseAnim = { epoch, start: now, duration: 1500 };
+      setStatus("The exit socket releases the drawer lock.");
+      playRelease();
+      updateUI();
+    }
+
+    function updateAnimation(now) {
+      if (phase === "MOVING" && moveAnim && moveAnim.epoch === epoch) {
+        const a = moveAnim;
+        const u = clamp01((now - a.start) / a.duration);
+        const p = smooth(u);
+
+        marbleRig.position.lerpVectors(a.startPosition, a.endPosition, p);
+
+        const tilt = THREE.MathUtils.degToRad(8 * Math.sin(Math.PI * u));
+        boardGroup.rotation.set(0, 0, 0);
+        if (a.dx !== 0) boardGroup.rotation.z = -Math.sign(a.dx) * tilt;
+        else boardGroup.rotation.x = Math.sign(a.dz) * tilt;
+
+        rollQuaternion.setFromAxisAngle(a.axis, (SPACING * p) / MARBLE_RADIUS);
+        marbleMesh.quaternion.copy(a.startQuaternion).premultiply(rollQuaternion);
+
+        if (u >= 1) {
+          marbleRig.position.copy(a.endPosition);
+          rollQuaternion.setFromAxisAngle(a.axis, SPACING / MARBLE_RADIUS);
+          marbleMesh.quaternion.copy(a.startQuaternion).premultiply(rollQuaternion);
+          boardGroup.rotation.set(0, 0, 0);
+          moveAnim = null;
+
+          if (gameState[0] === 4 && gameState[1] === 4) {
+            beginRelease(now);
+          } else {
+            phase = "READY";
+            const station = stationAt(gameState[0], gameState[1]);
+            setStatus(station
+              ? `Settled on ${station.type}/${station.name}. Its matching gate can now be operated.`
+              : "The marble is settled. Choose a direction.");
+            updateUI();
+          }
+        }
+      } else if (phase === "GATE_MOVING" && gateAnim && gateAnim.epoch === epoch) {
+        const a = gateAnim;
+        const u = clamp01((now - a.start) / a.duration);
+        const p = smooth(u);
+        a.gate.panel.position.y = THREE.MathUtils.lerp(a.from, a.to, p);
+
+        const spin = p * Math.PI * 2 * (a.station.type === "A" ? 1 : -1);
+        linkageWheelA.rotation.z = spin;
+        linkageWheelB.rotation.z = -spin;
+        linkageBar.rotation.x = Math.sin(p * Math.PI) * .3;
+
+        if (u >= 1) {
+          a.gate.panel.position.y = a.to;
+          a.gate.open = a.to > 0;
+          linkageBar.rotation.set(0, 0, Math.PI / 2);
+          linkageWheelA.rotation.set(0, 0, 0);
+          linkageWheelB.rotation.set(0, 0, 0);
+          gateAnim = null;
+          phase = "READY";
+          setStatus(`Gate ${a.station.type}/${a.station.name} is now ${a.opening ? "open" : "closed"}.`);
+          tone(a.opening ? 260 : 180, .1, "square", .018);
+          updateUI();
+        }
+      } else if (phase === "RELEASING" && releaseAnim && releaseAnim.epoch === epoch) {
+        const a = releaseAnim;
+        const u = clamp01((now - a.start) / a.duration);
+        const p = smooth(u);
+        marbleRig.position.y = THREE.MathUtils.lerp(MARBLE_RADIUS, .115, p);
+        releaseLever.rotation.z = -1.05 * p;
+        lockBolt.position.x = lockBolt.userData.restX + .42 * p;
+        socketRing.rotation.z = p * .6;
+
+        if (u >= 1) {
+          marbleRig.position.y = .115;
+          releaseLever.rotation.z = -1.05;
+          lockBolt.position.x = lockBolt.userData.restX + .42;
+          releaseAnim = null;
+          phase = "UNLOCKED";
+          setStatus("Release complete. Use Open Drawer when ready.");
+          updateUI();
+        }
+      } else if (phase === "OPENING" && drawerAnim && drawerAnim.epoch === epoch) {
+        const a = drawerAnim;
+        const u = clamp01((now - a.start) / a.duration);
+        const p = smooth(u);
+        drawerGroup.position.z = DRAWER_CLOSED_Z + DRAWER_TRAVEL * p;
+
+        if (u >= 1) {
+          drawerGroup.position.z = DRAWER_CLOSED_Z + DRAWER_TRAVEL;
+          drawerAnim = null;
+          phase = "OPEN";
+          setStatus("The drawer is fully open. The amethyst may now be collected.");
+          tone(330, .12, "triangle", .025);
+          updateUI();
+        }
+      }
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      try {
+        const dt = Math.min(.05, Math.max(0, (now - lastTime) / 1000));
+        lastTime = now;
+        controls.update();
+        updateAnimation(now);
+
+        if (phase === "OPEN" && !gemCollected) {
+          gemGroup.rotation.y += dt * .9;
+          gemOuter.rotation.x = Math.sin(now * .0012) * .08;
+        }
+        renderer.render(scene, camera);
+      } catch (error) {
+        console.error(error);
+        window.showLabyrinthFatal(
+          "The render loop encountered an error",
+          `${error.message}\nReload the page. If the problem persists, check the browser console.`
+        );
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Small synthesized mechanical sounds; initialized only by a user gesture
+    // -------------------------------------------------------------------------
+    function ensureAudio() {
+      if (muted) return;
+      try {
+        if (!audioContext) {
+          const AudioCtor = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtor) return;
+          audioContext = new AudioCtor();
+        }
+        if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+      } catch (_) {
+        audioContext = null;
+      }
+    }
+
+    function tone(frequency, duration, type = "sine", volume = .02, delay = 0) {
+      if (muted || !audioContext || audioContext.state !== "running") return;
+      const start = audioContext.currentTime + delay;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(.0001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.max(.0002, volume), start + .012);
+      gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(start);
+      oscillator.stop(start + duration + .025);
+    }
+
+    function playMove() { tone(125, .09, "triangle", .025); }
+    function playDenied() { tone(82, .055, "square", .012); }
+    function playGate(opening) {
+      tone(opening ? 145 : 120, .3, "sawtooth", .018);
+      tone(opening ? 290 : 90, .16, "square", .018, .28);
+    }
+    function playRelease() {
+      tone(95, .45, "sawtooth", .02);
+      tone(190, .22, "triangle", .022, .42);
+    }
+    function playDrawer() { tone(78, .55, "triangle", .026); }
+    function playGem() {
+      tone(440, .45, "sine", .035);
+      tone(660, .5, "sine", .025, .06);
+      tone(880, .55, "sine", .018, .12);
+    }
+
+    // -------------------------------------------------------------------------
+    // Initialization
+    // -------------------------------------------------------------------------
+    function initialize() {
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      } catch (error) {
+        throw new Error(`WebGL could not be initialized: ${error.message}`);
+      }
+
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.domElement.tabIndex = 0;
+      renderer.domElement.setAttribute(
+        "aria-label",
+        "Three-dimensional labyrinth. Drag to orbit, wheel to zoom, and use the direction controls to move."
+      );
+      viewport.appendChild(renderer.domElement);
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x15100c);
+      scene.fog = new THREE.Fog(0x15100c, 20, 43);
+
+      camera = new THREE.PerspectiveCamera(43, 1, .05, 100);
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = .08;
+      controls.enablePan = false;
+      controls.minDistance = 4.5;
+      controls.maxDistance = 24;
+      controls.maxPolarAngle = Math.PI * .495;
+
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const room = new RoomEnvironment();
+      const environmentTarget = pmrem.fromScene(room, .04);
+      scene.environment = environmentTarget.texture;
+      room.dispose();
+      pmrem.dispose();
+
+      scene.add(new THREE.HemisphereLight(0xffefd2, 0x24170f, 1.55));
+      const key = new THREE.DirectionalLight(0xffdfad, 3.0);
+      key.position.set(4, 9, 6);
+      key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.camera.left = -7;
+      key.shadow.camera.right = 7;
+      key.shadow.camera.top = 7;
+      key.shadow.camera.bottom = -7;
+      key.shadow.camera.near = .5;
+      key.shadow.camera.far = 25;
+      key.shadow.bias = -.00035;
+      scene.add(key);
+
+      const rim = new THREE.DirectionalLight(0xa9c8ff, 1.25);
+      rim.position.set(-6, 5, -7);
+      scene.add(rim);
+
+      createMaterials();
+      buildCabinet();
+      buildBoard();
+      buildDrawer();
+      bindEvents();
+      onResize();
+      resetGame();
+
+      renderer.domElement.focus({ preventScroll: true });
+      gameEngaged = true;
+      requestAnimationFrame(animate);
+    }
+
+    try {
+      initialize();
+      window.__labyrinthReady = true;
+    } catch (error) {
+      console.error(error);
+      window.showLabyrinthFatal(
+        "The Labyrinth of Brass could not start",
+        `${error.message}\nCheck WebGL, CDN access, and the browser console.`
+      );
+    }
+  </script>
+</body>
+</html>

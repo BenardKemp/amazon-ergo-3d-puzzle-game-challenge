@@ -1,0 +1,251 @@
+You are a senior JavaScript game developer, Three.js graphics
+engineer, geometric optics engineer and interactive 3D puzzle designer.
+
+Create a complete original playable browser-based 3D mechanical
+light and mirror puzzle named "The Chamber of Reflections".
+
+The player must rotate five mirrors to direct a virtual light beam
+toward a directional optical sensor, activate a mechanical release,
+open a final drawer and collect an aquamarine gemstone.
+
+Do not copy an existing game, artwork, characters or puzzle layout.
+This is a fictional optical game with ideal discrete reflection,
+not a real laser device or a full optical physics simulator.
+
+TECHNICAL REQUIREMENTS
+
+1. Return one full index.html file containing HTML, CSS and JavaScript.
+2. Use Three.js and OrbitControls with ES modules and an import map,
+   from a fixed compatible CDN version.
+3. Generate all geometry, materials, symbols and procedural artwork
+   within JavaScript.
+4. No backend server, API key, external models, downloaded textures,
+   build step or additional application files.
+5. Support a current desktop browser served by a local HTTP server.
+6. Include a continuous requestAnimationFrame rendering loop,
+   responsive resizing and useful initialization error feedback.
+7. Provide concise instructions, camera views, mirror controls,
+   Release, Reset and optional Mute.
+8. Use documented APIs compatible with the selected Three.js version.
+   Ambient and directional lighting is sufficient. If using a
+   PMREMGenerator, use its dispose() method, not destroy().
+   Keep the environment render target alive while its texture is used.
+   Avoid unnecessary initialization dependencies.
+
+3D ENVIRONMENT
+
+- Create an original antique walnut puzzle box with brass celestial
+  decorations and a recessed 7-column by 5-row optical board.
+- Define board-local +X east, +Y up, +Z south. The top view must
+  show north at the top and east to the right, without mirroring.
+- Cell (x,z) is located at ((x-3), floorY, (z-2)).
+  Cell spacing is one scene unit.
+- All beams travel in the XZ plane at floorY + 0.4.
+- Create a fixed virtual light emitter at cell (0,4), facing east.
+- Place five labeled vertical mirror plates on rotatable pedestals:
+  M1=(2,4), M2=(2,1), M3=(4,1), M4=(4,3), M5=(6,3).
+- Mirrors are centered on their cells and extend vertically
+  through the beam height. Use two-sided reflective-looking
+  materials and clear top-view orientation markings.
+- At logical orientation 0, the mirror's horizontal tangent
+  is proportional to (1,0,-1), a slash in the top view.
+- At orientation 1, tangent is proportional to (1,0,1),
+  a backslash in the top view.
+- Rotate about each mirror's own Y-axis by 90 degrees per input.
+  Ensure the visible settled orientation agrees with the logical bit.
+- Use small pedestals below beam height; keep adjacent components
+  sufficiently separated so they do not obscure intended paths.
+- Place opaque matte light-absorbing blocks at (1,1), (4,0),
+  (1,3), (6,4). The blocks extend through beam height.
+- Place a directional optical sensor at (6,0), accepting light
+  traveling north, entering from the south. Make its receiving
+  face visually clear. Represent other approaches as rejected.
+- Add a closed board perimeter, visible mechanical release,
+  independently moving final drawer and hidden gemstone.
+- Use readable labels, procedural wood and brass materials,
+  good lighting and contrasting beam color.
+- Provide Front, Top, Rear and Overview camera controls,
+  free orbit and zoom.
+
+REAR CLUE
+
+- Engrave the basic reflection rule, two mirror diagonals
+  and a directional sensor diagram on the rear.
+- Keep clue readable in the Rear camera view.
+- Do not reveal the final orientation vector or walkthrough
+  in the playable UI.
+
+EXACT LOGICAL OPTICAL MODEL
+
+Mirror state is an array of five integers, each 0 or 1,
+in M1..M5 order. 0 is slash and 1 is backslash.
+
+Initial state: [0,1,0,0,1].
+
+Grid width 7, height 5. Coordinates x=0..6, z=0..4.
+Emitter position: [0,4].
+Initial direction: [1,0].
+Sensor position: [6,0]. Required incoming direction [0,-1].
+Mirror locations: [[2,4],[2,1],[4,1],[4,3],[6,3]].
+Absorbers: [[1,1],[4,0],[1,3],[6,4]].
+
+Implement a pure function traceBeam(state) returning:
+{
+  outcome: "SOLVED" | "ABSORBER" | "BOUNDARY" |
+           "WRONG_FACE" | "LOOP",
+  path: array of [x,z] coordinate pairs,
+  hits: array of mirror IDs 1..5 in encounter order
+}
+
+Reject malformed arrays, sparse arrays, nonintegers, values outside
+0..1, or incorrect length with an explicit error. Do not mutate input.
+
+Algorithm:
+- Start at the emitter, direction east, path containing the emitter.
+- Maintain a set of visited (x,z,dx,dz) states.
+- Before stepping, detect a repeated position/direction state.
+  If repeated, terminate with LOOP. Do not treat position alone
+  as a repeated state.
+- Add the next cell coordinate to path.
+- If the next coordinate is outside the grid, return BOUNDARY.
+  Keep that outside coordinate in the logical path; visually
+  clip its final segment at the board edge.
+- If the next cell is an absorber or the emitter reached again,
+  return ABSORBER.
+- If it is the sensor, terminate SOLVED only if incoming direction
+  equals [0,-1]. Otherwise return WRONG_FACE.
+- If it is mirror i, append i+1 to hits and reflect direction:
+  orientation 0: [dx,dz] becomes [-dz,-dx].
+  orientation 1: [dx,dz] becomes [dz,dx].
+  Apply both components simultaneously using captured old values.
+- Otherwise direction remains unchanged.
+- Continue from the entered cell.
+- Stop at the first terminal outcome; do not extend the beam
+  past an absorber, sensor or board edge.
+- Never use the final orientation vector as the beam validator.
+
+Implement pure toggleMirror(state,index) returning a fresh array
+with only the specified 0-based mirror bit inverted. Reject invalid
+states and invalid indices. Implement isSolved(state) derived
+from traceBeam(state).outcome, returning false for malformed states.
+
+Expose the ACTUAL game functions via window.puzzleDebug:
+traceBeam, toggleMirror, isSolved, getState (defensive copy),
+getPhase and getMoveCount. No visible debug panel.
+
+For verification only, the correct vector is [0,0,1,1,0].
+The beam hits M1,M2,M3,M4,M5 and travels 14 grid units.
+Do not hardcode the path or make completion a click-sequence check.
+
+VISIBLE BEAM
+
+- Render the actual computed path as narrow emissive line or
+  thin cylinders with a subtle wider translucent glow layer.
+- Use the exact same coordinate function for all mirror centers,
+  obstacles, sensor and beam points.
+- Draw straight segments between successive points, merging
+  collinear segments if desired without changing intersections.
+- At each mirror, beam segments must meet the center of the mirror
+  at beam height. Avoid a disconnected beam or floating turn point.
+- Clip the terminal visual segment at the near surface of an
+  absorber, the sensor receiving surface, or board perimeter.
+  Use known geometry dimensions for accurate clipping; preserve
+  the pure logical path for testing.
+- Do not make the main beam cast or require real light shadows;
+  this is a stylized visible virtual beam.
+- Control visibility and replace/update geometry without leaking
+  GPU resources on repeated rotations or resets.
+- Sensor status must show an explicit accepted or rejected state,
+  not rely on color alone.
+- Show a neutral message for blocked paths, no automatic hints
+  that disclose mirror solutions.
+
+MIRROR INTERACTION AND ANIMATION
+
+- Clicking an exposed mirror or its accessible HTML button
+  toggles exactly that mirror.
+- Use shared guarded handlers for mouse and HTML controls.
+- Detect click versus orbit drag using a movement threshold.
+- Use nearest-hit visible raycasting; do not act through walls
+  or hidden components.
+- While a mirror rotates, reject further mirror and release input.
+  Do not queue inputs.
+- Animate one clockwise quarter-turn about the mirror's own pivot
+  over approximately 0.3 seconds using elapsed time.
+- Capture old and pending state before motion. Commit the new
+  logical bit only once, when animation settles.
+- Keep the beam hidden while a mirror is moving, then redraw
+  from traceBeam(newState). Do not show a stale beam.
+- Disable release eligibility during movement.
+- Increment move counter once per accepted mirror turn only.
+- After settlement, the visible diagonal and logical bit must agree.
+- Four quarter-turns restore the same physical orientation;
+  two quarter-turns restore the same diagonal and logical bit.
+
+MECHANICAL RELEASE
+
+- While READY, enable Release only if isSolved(currentState).
+- Do not automatically open the compartment on a valid beam.
+- If another mirror turn invalidates the path, revoke eligibility.
+- Recheck current phase and beam outcome when Release is activated.
+- On acceptance freeze mirror input and animate an ornamental
+  sensor-driven release mechanism.
+- Only after that animation settles may the final drawer open.
+- Open the drawer with a separate action and timed animation.
+- The gemstone becomes visible and collectible only after
+  the drawer is fully open.
+- Collect it once and show a completion message and mirror move count.
+
+STATE MANAGEMENT
+
+Initial phase READY.
+READY -> MIRROR_MOVING -> READY.
+READY -> RELEASING -> UNLOCKED -> OPENING -> OPEN -> COMPLETED.
+
+Reject actions not allowed by the current phase.
+Only READY plus solved path allows release. Do not permanently
+latch eligibility before the actual release action.
+
+RESET, INPUT AND CODE QUALITY
+
+- Full Reset works from every phase, including active animations.
+- Invalidate stale animation callbacks or use a generation token.
+- Restore the initial mirror vector, matching physical orientation,
+  initial beam path, sensor status, release, drawer, gemstone,
+  move count, camera and interface.
+- Do not duplicate objects, event listeners or rendering loops.
+- Provide accessible HTML alternatives for all mirror turns,
+  release, drawer opening and gemstone collection.
+- Optional original synthesized mechanical effects must initialize
+  after a user gesture and support mute.
+- Use one elapsed-time rendering loop.
+- Separate pure ray tracing and validation from rendering.
+- Avoid fake controls, unfinished functions, pseudocode and TODOs.
+- Report actual JavaScript initialization errors clearly;
+  distinguish library loading or WebGL initialization failures.
+
+ACCEPTANCE TESTS
+
+- Initial scene renders with exactly five adjustable mirrors.
+- Initial vector is [0,1,0,0,1].
+- Initial ray reflects M1->M2 then terminates at absorber (1,1).
+- Every mirror rotates independently and toggles exactly one bit.
+- All eight possible direction/orientation reflections are correct.
+- A beam never continues beyond an absorber, boundary or sensor.
+- Wrong-face sensor hit cannot validate a solution.
+- Every one of the 32 configurations matches reference outcomes.
+- The correct beam contains all five reflections and reaches
+  the directional sensor in 14 logical grid steps.
+- Only one of the 32 configurations solves the puzzle.
+- Four required mirror turns solve from the specified start.
+- Another turn before release revokes solved eligibility.
+- Release unavailable during rotation and while unsolved.
+- No drawer or gemstone access before its respective phase.
+- Reset works from every phase and during animation.
+- Repeated turns and resets do not duplicate beam objects.
+- The entire game is repeatable without uncaught runtime errors.
+
+Return the complete index.html source, concise local run
+instructions, logical ray tracing explanation, state machine
+and known limitations. If browser tests have not been executed,
+state this explicitly.

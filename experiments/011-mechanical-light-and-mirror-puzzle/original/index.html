@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Chamber of Reflections</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --brass: #d2b273;
+      --ink: #17110d;
+      --panel: rgba(25, 18, 14, 0.91);
+      --cyan: #8fffff;
+      --muted: #c8bca9;
+      --danger: #ffab91;
+      --accept: #8fffc1;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #100d0b;
+      color: #f4ecdd;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    button {
+      border: 1px solid #8f7448;
+      border-radius: 5px;
+      padding: 0.48rem 0.65rem;
+      background: linear-gradient(#4b3927, #302419);
+      color: #fff5df;
+      font: inherit;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: #e2c78e;
+      background: linear-gradient(#624a31, #3a2b1d);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+    }
+
+    #viewport canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #title {
+      position: fixed;
+      z-index: 4;
+      top: 12px;
+      left: 16px;
+      pointer-events: none;
+      text-shadow: 0 2px 5px #000;
+    }
+
+    #title h1 {
+      margin: 0;
+      color: #ead3a4;
+      font-size: clamp(1.25rem, 2.4vw, 2rem);
+      font-weight: normal;
+      letter-spacing: 0.04em;
+    }
+
+    #title p {
+      margin: 0.2rem 0 0;
+      color: #cfc2ae;
+      font-size: 0.8rem;
+    }
+
+    .panel {
+      border: 1px solid rgba(202, 170, 108, 0.55);
+      border-radius: 9px;
+      background: var(--panel);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(5px);
+    }
+
+    #controls {
+      position: fixed;
+      z-index: 5;
+      top: 78px;
+      left: 14px;
+      width: min(310px, calc(100vw - 28px));
+      max-height: calc(100vh - 154px);
+      overflow: auto;
+      padding: 12px;
+      font-family: system-ui, sans-serif;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 12px;
+      margin-bottom: 8px;
+      font-size: 0.78rem;
+    }
+
+    .status-grid span:nth-child(odd) { color: var(--muted); }
+
+    #sensor-status {
+      margin: 8px 0;
+      padding: 7px;
+      border: 1px solid #756449;
+      border-radius: 5px;
+      color: #f4d4bd;
+      font-size: 0.76rem;
+      line-height: 1.35;
+    }
+
+    #sensor-status[data-accepted="true"] {
+      border-color: #62b98d;
+      color: var(--accept);
+    }
+
+    #message {
+      min-height: 2.6em;
+      margin: 8px 0;
+      color: #e1d7c7;
+      font-size: 0.78rem;
+      line-height: 1.35;
+    }
+
+    fieldset {
+      margin: 9px 0;
+      padding: 8px;
+      border: 1px solid #5e4d37;
+      border-radius: 6px;
+    }
+
+    legend {
+      padding: 0 5px;
+      color: #dec38f;
+      font-size: 0.78rem;
+    }
+
+    #mirror-buttons {
+      display: grid;
+      gap: 5px;
+    }
+
+    .mirror-button {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .mirror-button .orientation {
+      color: #d8c8ac;
+      font-size: 0.75rem;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .action-grid button:first-child { grid-column: 1 / -1; }
+
+    #release {
+      border-color: #c5a35e;
+      color: #fff0bd;
+    }
+
+    #collect {
+      border-color: #62cbb5;
+      color: #baffed;
+    }
+
+    .utility-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .utility-row button { flex: 1; }
+
+    details {
+      margin-top: 9px;
+      color: #cbbfaD;
+      font-size: 0.72rem;
+      line-height: 1.4;
+    }
+
+    summary {
+      color: #e0c696;
+      cursor: pointer;
+    }
+
+    #camera-bar {
+      position: fixed;
+      z-index: 5;
+      left: 50%;
+      bottom: 17px;
+      display: flex;
+      gap: 5px;
+      transform: translateX(-50%);
+      padding: 6px;
+    }
+
+    #camera-bar button {
+      min-width: 72px;
+      padding: 0.42rem 0.6rem;
+    }
+
+    #camera-bar button[aria-pressed="true"] {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    #gesture-help {
+      position: fixed;
+      z-index: 4;
+      right: 15px;
+      bottom: 16px;
+      color: #c8bca9;
+      font: 0.7rem system-ui, sans-serif;
+      pointer-events: none;
+      text-shadow: 0 1px 3px #000;
+    }
+
+    #completion {
+      position: fixed;
+      z-index: 7;
+      top: 90px;
+      right: 18px;
+      max-width: 340px;
+      padding: 18px;
+      border-color: #79d8ba;
+      text-align: center;
+    }
+
+    #completion h2 {
+      margin: 0 0 7px;
+      color: #a4ffe2;
+      font-weight: normal;
+    }
+
+    #completion p {
+      margin: 0;
+      font: 0.85rem system-ui, sans-serif;
+    }
+
+    #loading, #fatal {
+      position: fixed;
+      z-index: 20;
+      inset: 50% auto auto 50%;
+      width: min(620px, calc(100vw - 36px));
+      transform: translate(-50%, -50%);
+      padding: 22px;
+      border: 1px solid #a58652;
+      border-radius: 9px;
+      background: #211811;
+      box-shadow: 0 15px 60px #000;
+      font-family: system-ui, sans-serif;
+    }
+
+    #fatal {
+      border-color: #c6765d;
+      text-align: left;
+    }
+
+    #fatal h2 { margin-top: 0; color: #ffb39d; }
+    #fatal pre {
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
+      color: #d7c3b5;
+      font-size: 0.72rem;
+    }
+
+    @media (max-width: 760px) {
+      #gesture-help { display: none; }
+      #camera-bar { bottom: 8px; }
+      #camera-bar button { min-width: 58px; padding-inline: 0.4rem; }
+      #controls { top: 70px; max-height: calc(100vh - 140px); }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script>
+    window.__chamberModuleStarted = false;
+    window.__chamberBooted = false;
+    window.setTimeout(function () {
+      if (!window.__chamberModuleStarted) {
+        document.getElementById("loading").hidden = true;
+        const fatal = document.getElementById("fatal");
+        document.getElementById("fatal-title").textContent = "Game module did not start";
+        document.getElementById("fatal-message").textContent =
+          "Use a current desktop browser, enable JavaScript and import maps, and check access to the pinned Three.js CDN.";
+        fatal.hidden = false;
+      }
+    }, 12000);
+  </script>
+</head>
+<body>
+  <main id="viewport" aria-label="Interactive three-dimensional mirror puzzle"></main>
+
+  <header id="title">
+    <h1>The Chamber of Reflections</h1>
+    <p>An antique optical mechanism · Five adjustable mirrors</p>
+  </header>
+
+  <section id="controls" class="panel" aria-label="Puzzle controls">
+    <div class="status-grid">
+      <span>Mechanism phase</span><strong id="phase">READY</strong>
+      <span>Mirror moves</span><strong id="move-count">0</strong>
+    </div>
+
+    <div id="sensor-status" data-accepted="false" aria-live="polite">
+      SENSOR REJECTED — initializing
+    </div>
+    <p id="message" aria-live="polite">Initializing the chamber…</p>
+
+    <fieldset>
+      <legend>Mirror quarter-turns</legend>
+      <div id="mirror-buttons"></div>
+    </fieldset>
+
+    <div class="action-grid">
+      <button id="release" type="button" disabled>Release</button>
+      <button id="open-drawer" type="button" disabled>Open drawer</button>
+      <button id="collect" type="button" disabled>Collect aquamarine</button>
+    </div>
+
+    <div class="utility-row">
+      <button id="reset" type="button">Full Reset</button>
+      <button id="mute" type="button" aria-pressed="false">Mute</button>
+    </div>
+
+    <details>
+      <summary>Instructions and camera</summary>
+      <p>Turn M1–M5 to route the virtual beam into the sensor’s south aperture
+      while the beam travels north. Slash and backslash mirrors reflect
+      differently. A valid beam does not operate the mechanism automatically.</p>
+      <p>Click an exposed mirror or use its HTML button. Drag to orbit, use the
+      wheel to zoom, and choose Front, Top, Rear, or Overview. The rear panel
+      explains the two ideal reflection rules. After Release, open the drawer
+      as a separate action, then collect the gemstone.</p>
+    </details>
+  </section>
+
+  <nav id="camera-bar" class="panel" aria-label="Camera views">
+    <button type="button" data-view="front">Front</button>
+    <button type="button" data-view="top">Top</button>
+    <button type="button" data-view="rear">Rear</button>
+    <button type="button" data-view="overview">Overview</button>
+  </nav>
+
+  <div id="gesture-help">Drag: orbit · Wheel: zoom · Click: operate visible control</div>
+
+  <section id="completion" class="panel" hidden aria-live="polite">
+    <h2>Chamber Complete</h2>
+    <p id="completion-text"></p>
+  </section>
+
+  <div id="loading">Loading Three.js and initializing the chamber…</div>
+
+  <div id="fatal" role="alert" hidden>
+    <h2 id="fatal-title">Initialization failure</h2>
+    <p id="fatal-message"></p>
+    <pre id="fatal-detail"></pre>
+    <p>Serve this file through local HTTP and verify network access to the pinned CDN.</p>
+  </div>
+
+  <noscript>This puzzle requires JavaScript.</noscript>
+
+  <script type="module">
+    window.__chamberModuleStarted = true;
+
+    const loadingElement = document.getElementById("loading");
+
+    function reportFatal(title, message, error) {
+      loadingElement.hidden = true;
+      document.getElementById("fatal-title").textContent = title;
+      document.getElementById("fatal-message").textContent = message;
+      document.getElementById("fatal-detail").textContent =
+        error && (error.stack || error.message) ? (error.stack || error.message) : String(error || "");
+      document.getElementById("fatal").hidden = false;
+      console.error(error);
+    }
+
+    let THREE;
+    let OrbitControls;
+
+    try {
+      THREE = await import("three");
+      const controlsModule = await import("three/addons/controls/OrbitControls.js");
+      OrbitControls = controlsModule.OrbitControls;
+    } catch (error) {
+      reportFatal(
+        "Library loading failure",
+        "Three.js or OrbitControls could not be loaded from the pinned CDN. Check your network connection and browser module support.",
+        error
+      );
+      throw error;
+    }
+
+    try {
+      startGame(THREE, OrbitControls);
+      window.__chamberBooted = true;
+      loadingElement.hidden = true;
+    } catch (error) {
+      reportFatal(
+        "Game or WebGL initialization failure",
+        "The libraries loaded, but the game could not initialize. WebGL may be disabled or unavailable.",
+        error
+      );
+    }
+
+    function startGame(THREE, OrbitControls) {
+      "use strict";
+
+      // -----------------------------------------------------------------------
+      // Pure logical model
+      // -----------------------------------------------------------------------
+
+      const GRID_WIDTH = 7;
+      const GRID_HEIGHT = 5;
+      const INITIAL_STATE = Object.freeze([0, 1, 0, 0, 1]);
+      const MIRROR_CELLS = Object.freeze([
+        Object.freeze([2, 4]),
+        Object.freeze([2, 1]),
+        Object.freeze([4, 1]),
+        Object.freeze([4, 3]),
+        Object.freeze([6, 3])
+      ]);
+      const ABSORBER_CELLS = Object.freeze([
+        Object.freeze([1, 1]),
+        Object.freeze([4, 0]),
+        Object.freeze([1, 3]),
+        Object.freeze([6, 4])
+      ]);
+      const EMITTER_CELL = Object.freeze([0, 4]);
+      const SENSOR_CELL = Object.freeze([6, 0]);
+      const absorberKeys = new Set(ABSORBER_CELLS.map(([x, z]) => `${x},${z}`));
+
+      function validateState(state) {
+        if (!Array.isArray(state) || state.length !== 5) {
+          throw new TypeError("Mirror state must be an array of exactly five integers.");
+        }
+        for (let i = 0; i < 5; i++) {
+          if (!Object.prototype.hasOwnProperty.call(state, i)) {
+            throw new TypeError(`Mirror state is sparse at index ${i}.`);
+          }
+          if (!Number.isInteger(state[i]) || (state[i] !== 0 && state[i] !== 1)) {
+            throw new RangeError(`Mirror state index ${i} must be integer 0 or 1.`);
+          }
+        }
+        return true;
+      }
+
+      function traceBeam(state) {
+        validateState(state);
+
+        let x = EMITTER_CELL[0];
+        let z = EMITTER_CELL[1];
+        let dx = 1;
+        let dz = 0;
+        const path = [[x, z]];
+        const hits = [];
+        const visited = new Set();
+
+        while (true) {
+          const stateKey = `${x},${z},${dx},${dz}`;
+          if (visited.has(stateKey)) {
+            return { outcome: "LOOP", path, hits };
+          }
+          visited.add(stateKey);
+
+          const nx = x + dx;
+          const nz = z + dz;
+          path.push([nx, nz]);
+
+          if (nx < 0 || nx >= GRID_WIDTH || nz < 0 || nz >= GRID_HEIGHT) {
+            return { outcome: "BOUNDARY", path, hits };
+          }
+
+          if (
+            absorberKeys.has(`${nx},${nz}`) ||
+            (nx === EMITTER_CELL[0] && nz === EMITTER_CELL[1])
+          ) {
+            return { outcome: "ABSORBER", path, hits };
+          }
+
+          if (nx === SENSOR_CELL[0] && nz === SENSOR_CELL[1]) {
+            return {
+              outcome: dx === 0 && dz === -1 ? "SOLVED" : "WRONG_FACE",
+              path,
+              hits
+            };
+          }
+
+          const mirrorIndex = MIRROR_CELLS.findIndex(([mx, mz]) => mx === nx && mz === nz);
+          if (mirrorIndex !== -1) {
+            hits.push(mirrorIndex + 1);
+            const oldDx = dx;
+            const oldDz = dz;
+            if (state[mirrorIndex] === 0) {
+              dx = -oldDz;
+              dz = -oldDx;
+            } else {
+              dx = oldDz;
+              dz = oldDx;
+            }
+          }
+
+          x = nx;
+          z = nz;
+        }
+      }
+
+      function toggleMirror(state, index) {
+        validateState(state);
+        if (!Number.isInteger(index) || index < 0 || index >= 5) {
+          throw new RangeError("Mirror index must be an integer from 0 through 4.");
+        }
+        const next = state.slice();
+        next[index] = next[index] === 0 ? 1 : 0;
+        return next;
+      }
+
+      function isSolved(state) {
+        try {
+          return traceBeam(state).outcome === "SOLVED";
+        } catch {
+          return false;
+        }
+      }
+
+      let mirrorState = INITIAL_STATE.slice();
+      let phase = "READY";
+      let moveCount = 0;
+      let activeMirror = -1;
+      let collected = false;
+      let generation = 0;
+      const activeAnimations = new Set();
+
+      window.puzzleDebug = Object.freeze({
+        traceBeam,
+        toggleMirror,
+        isSolved,
+        getState: () => mirrorState.slice(),
+        getPhase: () => phase,
+        getMoveCount: () => moveCount
+      });
+
+      // -----------------------------------------------------------------------
+      // DOM and optional synthesized audio
+      // -----------------------------------------------------------------------
+
+      const phaseElement = document.getElementById("phase");
+      const moveElement = document.getElementById("move-count");
+      const messageElement = document.getElementById("message");
+      const sensorStatusElement = document.getElementById("sensor-status");
+      const releaseButton = document.getElementById("release");
+      const openDrawerButton = document.getElementById("open-drawer");
+      const collectButton = document.getElementById("collect");
+      const resetButton = document.getElementById("reset");
+      const muteButton = document.getElementById("mute");
+      const completionElement = document.getElementById("completion");
+      const completionText = document.getElementById("completion-text");
+      const mirrorButtonRecords = [];
+
+      const mirrorButtonContainer = document.getElementById("mirror-buttons");
+      for (let i = 0; i < 5; i++) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "mirror-button";
+
+        const name = document.createElement("span");
+        name.textContent = `Rotate M${i + 1}`;
+        const orientation = document.createElement("span");
+        orientation.className = "orientation";
+
+        button.append(name, orientation);
+        button.addEventListener("click", () => requestMirrorToggle(i));
+        mirrorButtonContainer.appendChild(button);
+        mirrorButtonRecords.push({ button, orientation });
+      }
+
+      let audioContext = null;
+      let muted = false;
+
+      function ensureAudio() {
+        if (muted) return null;
+        try {
+          if (!audioContext) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return null;
+            audioContext = new AudioContextClass();
+          }
+          if (audioContext.state === "suspended") audioContext.resume();
+          return audioContext;
+        } catch {
+          return null;
+        }
+      }
+
+      function tone(from, to, duration, type = "sine", volume = 0.025, delay = 0) {
+        if (!audioContext || muted) return;
+        const context = audioContext;
+        const start = context.currentTime + delay;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(from, start);
+        oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, to), start + duration);
+        gain.gain.setValueAtTime(volume, start);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(start);
+        oscillator.stop(start + duration + 0.02);
+      }
+
+      function soundEffect(name) {
+        if (!audioContext || muted) return;
+        if (name === "turn") tone(190, 85, 0.1, "square", 0.018);
+        if (name === "reject") tone(125, 75, 0.13, "square", 0.018);
+        if (name === "accept") {
+          tone(390, 590, 0.18, "sine", 0.025);
+          tone(590, 790, 0.18, "sine", 0.018, 0.1);
+        }
+        if (name === "release") tone(105, 48, 0.48, "sawtooth", 0.025);
+        if (name === "unlock") tone(240, 410, 0.18, "triangle", 0.025);
+        if (name === "open") tone(115, 72, 0.5, "triangle", 0.025);
+        if (name === "collect") {
+          tone(520, 780, 0.25, "sine", 0.03);
+          tone(660, 990, 0.3, "sine", 0.025, 0.13);
+          tone(880, 1320, 0.35, "sine", 0.02, 0.27);
+        }
+        if (name === "reset") tone(220, 150, 0.1, "triangle", 0.015);
+      }
+
+      // -----------------------------------------------------------------------
+      // Renderer, scene, camera
+      // -----------------------------------------------------------------------
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x100d0b);
+      scene.fog = new THREE.Fog(0x100d0b, 20, 42);
+
+      const camera = new THREE.PerspectiveCamera(
+        42,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        100
+      );
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: "high-performance"
+        });
+      } catch (error) {
+        throw new Error(`WebGL renderer creation failed: ${error.message}`);
+      }
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.domElement.setAttribute(
+        "aria-label",
+        "The Chamber of Reflections. HTML controls provide equivalent access to every game action."
+      );
+      document.getElementById("viewport").appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.minDistance = 4.5;
+      controls.maxDistance = 30;
+      controls.minPolarAngle = 0;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.screenSpacePanning = true;
+
+      scene.add(new THREE.AmbientLight(0xffe8ca, 1.3));
+      const keyLight = new THREE.DirectionalLight(0xfff1d8, 2.35);
+      keyLight.position.set(5, 11, 7);
+      scene.add(keyLight);
+      const fillLight = new THREE.DirectionalLight(0xb9d8ff, 0.85);
+      fillLight.position.set(-7, 6, -5);
+      scene.add(fillLight);
+
+      const world = new THREE.Group();
+      scene.add(world);
+      const solidRoot = new THREE.Group();
+      world.add(solidRoot);
+      const beamRoot = new THREE.Group();
+      world.add(beamRoot);
+
+      const FLOOR_Y = 0;
+      const BEAM_Y = FLOOR_Y + 0.4;
+      const BOARD_LIMIT_X = 3.5;
+      const BOARD_LIMIT_Z = 2.5;
+      const ABSORBER_SIZE = 0.68;
+      const SENSOR_HALF = 0.33;
+      const MIRROR_BASE_ROTATION = Math.PI / 4;
+
+      function cellToWorld(x, z, y = FLOOR_Y) {
+        return new THREE.Vector3(x - 3, y, z - 2);
+      }
+
+      // -----------------------------------------------------------------------
+      // Procedural materials and artwork
+      // -----------------------------------------------------------------------
+
+      let randomSeed = 0x41c6ce57;
+      function random() {
+        randomSeed = (Math.imul(randomSeed, 1664525) + 1013904223) >>> 0;
+        return randomSeed / 4294967296;
+      }
+
+      function createCanvasTexture(width, height, draw) {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        draw(context, width, height);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        return { canvas, context, texture };
+      }
+
+      const woodData = createCanvasTexture(512, 512, (context, width, height) => {
+        const gradient = context.createLinearGradient(0, 0, width, height);
+        gradient.addColorStop(0, "#6b3d25");
+        gradient.addColorStop(0.45, "#3b2016");
+        gradient.addColorStop(1, "#7a482b");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, width, height);
+
+        for (let i = 0; i < 190; i++) {
+          const y = random() * height;
+          context.beginPath();
+          context.moveTo(0, y);
+          for (let x = 0; x <= width; x += 32) {
+            context.lineTo(
+              x,
+              y + Math.sin(x * 0.025 + i) * (2 + random() * 5) + (random() - 0.5) * 3
+            );
+          }
+          context.strokeStyle = `rgba(${random() > 0.5 ? "24,10,5" : "220,150,82"},${0.04 + random() * 0.11})`;
+          context.lineWidth = 0.5 + random() * 2;
+          context.stroke();
+        }
+
+        for (let i = 0; i < 10; i++) {
+          const x = random() * width;
+          const y = random() * height;
+          context.beginPath();
+          context.ellipse(x, y, 8 + random() * 18, 3 + random() * 7, 0, 0, Math.PI * 2);
+          context.strokeStyle = "rgba(25,10,5,0.22)";
+          context.lineWidth = 2;
+          context.stroke();
+        }
+      });
+
+      woodData.texture.wrapS = THREE.RepeatWrapping;
+      woodData.texture.wrapT = THREE.RepeatWrapping;
+      woodData.texture.repeat.set(2, 1);
+      woodData.texture.anisotropy = Math.min(
+        4,
+        renderer.capabilities.getMaxAnisotropy()
+      );
+
+      const woodMaterial = new THREE.MeshStandardMaterial({
+        map: woodData.texture,
+        color: 0xb58a68,
+        roughness: 0.72,
+        metalness: 0.03
+      });
+      const darkWoodMaterial = new THREE.MeshStandardMaterial({
+        map: woodData.texture,
+        color: 0x76503c,
+        roughness: 0.8
+      });
+      const brassMaterial = new THREE.MeshStandardMaterial({
+        color: 0xb99555,
+        metalness: 0.76,
+        roughness: 0.3
+      });
+      const brightBrassMaterial = new THREE.MeshStandardMaterial({
+        color: 0xe0c17c,
+        metalness: 0.68,
+        roughness: 0.25,
+        emissive: 0x171006
+      });
+      const darkMetalMaterial = new THREE.MeshStandardMaterial({
+        color: 0x272726,
+        metalness: 0.65,
+        roughness: 0.45
+      });
+
+      function addBox(parent, width, height, depth, material, x, y, z) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+        mesh.position.set(x, y, z);
+        parent.add(mesh);
+        return mesh;
+      }
+
+      function makeTextSprite(text, widthScale = 1) {
+        const data = createCanvasTexture(256, 64, (context, w, h) => {
+          context.clearRect(0, 0, w, h);
+          context.fillStyle = "rgba(22,15,10,0.78)";
+          context.fillRect(3, 5, w - 6, h - 10);
+          context.strokeStyle = "rgba(222,190,125,0.85)";
+          context.lineWidth = 2;
+          context.strokeRect(3, 5, w - 6, h - 10);
+          context.fillStyle = "#ffe7b0";
+          context.font = "28px Georgia";
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.fillText(text, w / 2, h / 2 + 1);
+        });
+        const material = new THREE.SpriteMaterial({
+          map: data.texture,
+          transparent: true,
+          depthWrite: false
+        });
+        const sprite = new THREE.Sprite(material);
+        sprite.scale.set(0.82 * widthScale, 0.205 * widthScale, 1);
+        return sprite;
+      }
+
+      function makeSign(text, width, height, fontSize = 42) {
+        const data = createCanvasTexture(512, 128, (context, w, h) => {
+          context.fillStyle = "#24170f";
+          context.fillRect(0, 0, w, h);
+          context.strokeStyle = "#c49c58";
+          context.lineWidth = 7;
+          context.strokeRect(6, 6, w - 12, h - 12);
+          context.fillStyle = "#e7ca8e";
+          context.font = `${fontSize}px Georgia`;
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.fillText(text, w / 2, h / 2 + 2);
+        });
+        return new THREE.Mesh(
+          new THREE.PlaneGeometry(width, height),
+          new THREE.MeshBasicMaterial({ map: data.texture })
+        );
+      }
+
+      function makeStarGeometry(outerRadius, innerRadius) {
+        const shape = new THREE.Shape();
+        for (let i = 0; i < 10; i++) {
+          const angle = Math.PI / 2 + i * Math.PI / 5;
+          const radius = i % 2 === 0 ? outerRadius : innerRadius;
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius;
+          if (i === 0) shape.moveTo(x, y);
+          else shape.lineTo(x, y);
+        }
+        shape.closePath();
+        return new THREE.ShapeGeometry(shape);
+      }
+
+      // -----------------------------------------------------------------------
+      // Walnut box, recessed board, perimeter, and celestial ornaments
+      // -----------------------------------------------------------------------
+
+      addBox(solidRoot, 8.2, 1.05, 6.2, darkWoodMaterial, 0, -0.58, 0);
+      addBox(solidRoot, 7.8, 0.22, 5.8, woodMaterial, 0, -0.11, 0);
+
+      addBox(solidRoot, 0.3, 0.34, 5.6, woodMaterial, -3.65, 0.17, 0);
+      addBox(solidRoot, 0.3, 0.34, 5.6, woodMaterial, 3.65, 0.17, 0);
+      addBox(solidRoot, 7.6, 0.34, 0.3, woodMaterial, 0, 0.17, -2.65);
+      addBox(solidRoot, 7.6, 0.34, 0.3, woodMaterial, 0, 0.17, 2.65);
+
+      const rimMaterial = brightBrassMaterial;
+      addBox(solidRoot, 7.75, 0.035, 0.045, rimMaterial, 0, 0.355, -2.65);
+      addBox(solidRoot, 7.75, 0.035, 0.045, rimMaterial, 0, 0.355, 2.65);
+      addBox(solidRoot, 0.045, 0.035, 5.55, rimMaterial, -3.65, 0.355, 0);
+      addBox(solidRoot, 0.045, 0.035, 5.55, rimMaterial, 3.65, 0.355, 0);
+
+      const gridPoints = [];
+      for (let x = 0; x <= 7; x++) {
+        gridPoints.push(
+          new THREE.Vector3(x - 3.5, 0.008, -2.5),
+          new THREE.Vector3(x - 3.5, 0.008, 2.5)
+        );
+      }
+      for (let z = 0; z <= 5; z++) {
+        gridPoints.push(
+          new THREE.Vector3(-3.5, 0.008, z - 2.5),
+          new THREE.Vector3(3.5, 0.008, z - 2.5)
+        );
+      }
+      const gridGeometry = new THREE.BufferGeometry().setFromPoints(gridPoints);
+      const grid = new THREE.LineSegments(
+        gridGeometry,
+        new THREE.LineBasicMaterial({
+          color: 0xc49a61,
+          transparent: true,
+          opacity: 0.28
+        })
+      );
+      world.add(grid);
+
+      const starGeometry = makeStarGeometry(0.13, 0.055);
+      for (const x of [-2.15, -1.65, 1.65, 2.15]) {
+        const star = new THREE.Mesh(starGeometry, brightBrassMaterial);
+        star.position.set(x, -0.2, 3.106);
+        solidRoot.add(star);
+      }
+
+      const frontTitle = makeSign("THE CHAMBER", 1.85, 0.31, 43);
+      frontTitle.position.set(0, -0.19, 3.107);
+      solidRoot.add(frontTitle);
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(80, 80),
+        new THREE.MeshStandardMaterial({ color: 0x15110e, roughness: 1 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -1.12;
+      scene.add(ground);
+
+      // -----------------------------------------------------------------------
+      // Five mirrors
+      // -----------------------------------------------------------------------
+
+      const mirrorPlateGeometry = new THREE.BoxGeometry(0.76, 0.56, 0.065);
+      const mirrorCapGeometry = new THREE.BoxGeometry(0.59, 0.025, 0.09);
+      const mirrorMaterial = new THREE.MeshStandardMaterial({
+        color: 0xd7edf0,
+        metalness: 0.88,
+        roughness: 0.14,
+        side: THREE.DoubleSide
+      });
+      const mirrorEdgeMaterial = new THREE.MeshStandardMaterial({
+        color: 0x6f7b7d,
+        metalness: 0.85,
+        roughness: 0.24,
+        side: THREE.DoubleSide
+      });
+
+      const mirrors = MIRROR_CELLS.map(([x, z], index) => {
+        const center = cellToWorld(x, z);
+        const base = new THREE.Group();
+        base.position.set(center.x, 0, center.z);
+        solidRoot.add(base);
+
+        const pedestal = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.31, 0.12, 24),
+          brassMaterial
+        );
+        pedestal.position.y = 0.06;
+        base.add(pedestal);
+
+        const stem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.105, 0.13, 0.1, 20),
+          darkMetalMaterial
+        );
+        stem.position.y = 0.145;
+        base.add(stem);
+
+        const pivot = new THREE.Group();
+        pivot.rotation.y = MIRROR_BASE_ROTATION;
+        base.add(pivot);
+
+        const plate = new THREE.Mesh(mirrorPlateGeometry, mirrorMaterial);
+        plate.position.y = 0.43;
+        plate.userData.mirrorIndex = index;
+        pivot.add(plate);
+
+        const backing = new THREE.Mesh(
+          new THREE.BoxGeometry(0.81, 0.61, 0.035),
+          mirrorEdgeMaterial
+        );
+        backing.position.set(0, 0.43, -0.043);
+        backing.userData.mirrorIndex = index;
+        pivot.add(backing);
+
+        const topMarking = new THREE.Mesh(mirrorCapGeometry, brightBrassMaterial);
+        topMarking.position.y = 0.725;
+        topMarking.userData.mirrorIndex = index;
+        pivot.add(topMarking);
+
+        const orientationTip = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 0.04, 0.12),
+          darkMetalMaterial
+        );
+        orientationTip.position.set(0.28, 0.745, 0);
+        orientationTip.userData.mirrorIndex = index;
+        pivot.add(orientationTip);
+
+        const label = makeTextSprite(`M${index + 1}`, 0.72);
+        label.position.y = 0.96;
+        base.add(label);
+
+        return { base, pivot, plate, bit: INITIAL_STATE[index] };
+      });
+
+      // -----------------------------------------------------------------------
+      // Absorbers, emitter, and directional sensor
+      // -----------------------------------------------------------------------
+
+      const absorberMaterial = new THREE.MeshStandardMaterial({
+        color: 0x101113,
+        roughness: 1,
+        metalness: 0
+      });
+
+      ABSORBER_CELLS.forEach(([x, z], index) => {
+        const center = cellToWorld(x, z);
+        const block = new THREE.Mesh(
+          new THREE.BoxGeometry(ABSORBER_SIZE, 0.78, ABSORBER_SIZE),
+          absorberMaterial
+        );
+        block.position.set(center.x, 0.39, center.z);
+        solidRoot.add(block);
+
+        const cap = new THREE.Mesh(
+          new THREE.BoxGeometry(0.46, 0.018, 0.055),
+          darkMetalMaterial
+        );
+        cap.position.set(center.x, 0.792, center.z);
+        cap.rotation.y = Math.PI / 4;
+        solidRoot.add(cap);
+
+        const label = makeTextSprite(`ABSORB ${index + 1}`, 0.74);
+        label.position.set(center.x, 0.94, center.z);
+        solidRoot.add(label);
+      });
+
+      const emitterCenter = cellToWorld(...EMITTER_CELL);
+      const emitterGroup = new THREE.Group();
+      emitterGroup.position.set(emitterCenter.x, 0, emitterCenter.z);
+      solidRoot.add(emitterGroup);
+
+      const emitterBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.29, 0.12, 20),
+        brassMaterial
+      );
+      emitterBase.position.y = 0.06;
+      emitterGroup.add(emitterBase);
+
+      const emitterBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.17, 0.17, 0.43, 24),
+        darkMetalMaterial
+      );
+      emitterBody.rotation.z = -Math.PI / 2;
+      emitterBody.position.y = BEAM_Y;
+      emitterGroup.add(emitterBody);
+
+      const emitterLens = new THREE.Mesh(
+        new THREE.CircleGeometry(0.125, 24),
+        new THREE.MeshBasicMaterial({ color: 0xa7ffff, toneMapped: false })
+      );
+      emitterLens.rotation.y = Math.PI / 2;
+      emitterLens.position.set(0.218, BEAM_Y, 0);
+      emitterGroup.add(emitterLens);
+
+      const emitterLabel = makeTextSprite("EMITTER  →", 1.05);
+      emitterLabel.position.y = 0.86;
+      emitterGroup.add(emitterLabel);
+
+      const sensorCenter = cellToWorld(...SENSOR_CELL);
+      const sensorGroup = new THREE.Group();
+      sensorGroup.position.set(sensorCenter.x, 0, sensorCenter.z);
+      solidRoot.add(sensorGroup);
+
+      const sensorBodyMaterial = new THREE.MeshStandardMaterial({
+        color: 0x344346,
+        metalness: 0.55,
+        roughness: 0.4
+      });
+      addBox(sensorGroup, 0.66, 0.56, 0.66, sensorBodyMaterial, 0, 0.3, 0);
+      addBox(sensorGroup, 0.72, 0.07, 0.72, brassMaterial, 0, 0.055, 0);
+
+      const apertureMaterial = new THREE.MeshStandardMaterial({
+        color: 0x57716e,
+        emissive: 0x07110f,
+        metalness: 0.45,
+        roughness: 0.28
+      });
+      const aperture = new THREE.Mesh(
+        new THREE.TorusGeometry(0.14, 0.026, 10, 28),
+        apertureMaterial
+      );
+      aperture.position.set(0, BEAM_Y, SENSOR_HALF + 0.006);
+      sensorGroup.add(aperture);
+
+      const apertureDark = new THREE.Mesh(
+        new THREE.CircleGeometry(0.116, 24),
+        new THREE.MeshBasicMaterial({ color: 0x050909 })
+      );
+      apertureDark.position.set(0, BEAM_Y, SENSOR_HALF + 0.009);
+      sensorGroup.add(apertureDark);
+
+      const xMarkData = createCanvasTexture(64, 64, (context, w, h) => {
+        context.clearRect(0, 0, w, h);
+        context.strokeStyle = "#c46c58";
+        context.lineWidth = 10;
+        context.beginPath();
+        context.moveTo(14, 14);
+        context.lineTo(50, 50);
+        context.moveTo(50, 14);
+        context.lineTo(14, 50);
+        context.stroke();
+      });
+
+      function addRejectedFace(rotationY, x, z) {
+        const mark = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.18, 0.18),
+          new THREE.MeshBasicMaterial({
+            map: xMarkData.texture,
+            transparent: true,
+            side: THREE.DoubleSide
+          })
+        );
+        mark.rotation.y = rotationY;
+        mark.position.set(x, BEAM_Y, z);
+        sensorGroup.add(mark);
+      }
+
+      addRejectedFace(Math.PI, 0, -SENSOR_HALF - 0.006);
+      addRejectedFace(Math.PI / 2, SENSOR_HALF + 0.006, 0);
+      addRejectedFace(-Math.PI / 2, -SENSOR_HALF - 0.006, 0);
+
+      const sensorScreenCanvas = document.createElement("canvas");
+      sensorScreenCanvas.width = 512;
+      sensorScreenCanvas.height = 128;
+      const sensorScreenContext = sensorScreenCanvas.getContext("2d");
+      const sensorScreenTexture = new THREE.CanvasTexture(sensorScreenCanvas);
+      sensorScreenTexture.colorSpace = THREE.SRGBColorSpace;
+
+      const sensorScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.57, 0.22),
+        new THREE.MeshBasicMaterial({ map: sensorScreenTexture })
+      );
+      sensorScreen.rotation.x = -Math.PI / 2;
+      sensorScreen.position.y = 0.586;
+      sensorGroup.add(sensorScreen);
+
+      const sensorLight = new THREE.PointLight(0x72ffe1, 0, 2.2);
+      sensorLight.position.set(0, 0.65, 0);
+      sensorGroup.add(sensorLight);
+
+      const sensorLabel = makeTextSprite("NORTH-TRAVEL SENSOR", 1.35);
+      sensorLabel.position.set(sensorCenter.x, 0.92, sensorCenter.z);
+      solidRoot.add(sensorLabel);
+
+      function updateSensorScreen(accepted, detail) {
+        const context = sensorScreenContext;
+        context.fillStyle = accepted ? "#092b25" : "#251713";
+        context.fillRect(0, 0, 512, 128);
+        context.strokeStyle = accepted ? "#79e6b1" : "#a78664";
+        context.lineWidth = 6;
+        context.strokeRect(4, 4, 504, 120);
+        context.textAlign = "center";
+        context.fillStyle = accepted ? "#a4ffcf" : "#f0c4a7";
+        context.font = "bold 39px monospace";
+        context.fillText(accepted ? "ACCEPTED" : "REJECTED", 256, 50);
+        context.fillStyle = "#e7dbc5";
+        context.font = "25px monospace";
+        context.fillText(detail, 256, 96);
+        sensorScreenTexture.needsUpdate = true;
+      }
+
+      function updateSensorVisual(accepted) {
+        apertureMaterial.color.setHex(accepted ? 0x79e6b1 : 0x57716e);
+        apertureMaterial.emissive.setHex(accepted ? 0x1c8a68 : 0x07110f);
+        apertureMaterial.emissiveIntensity = accepted ? 1.4 : 0.4;
+        sensorLight.intensity = accepted ? 0.8 : 0;
+      }
+
+      updateSensorScreen(false, "NORTH TRAVEL ONLY");
+
+      // -----------------------------------------------------------------------
+      // Mechanical release and independent drawer
+      // -----------------------------------------------------------------------
+
+      const releaseGroup = new THREE.Group();
+      releaseGroup.position.set(2.55, 0.15, 2.57);
+      solidRoot.add(releaseGroup);
+
+      addBox(releaseGroup, 0.9, 0.12, 0.36, darkMetalMaterial, 0, 0, 0);
+      const releaseLever = new THREE.Group();
+      releaseLever.position.set(-0.25, 0.1, 0);
+      releaseGroup.add(releaseLever);
+
+      const leverHandle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.045, 0.46, 12),
+        brightBrassMaterial
+      );
+      leverHandle.position.y = 0.2;
+      releaseLever.add(leverHandle);
+
+      const leverKnob = new THREE.Mesh(
+        new THREE.SphereGeometry(0.075, 16, 10),
+        brassMaterial
+      );
+      leverKnob.position.y = 0.44;
+      releaseLever.add(leverKnob);
+
+      const RELEASE_LATCH_CLOSED_X = 0.24;
+      const releaseLatch = addBox(
+        releaseGroup,
+        0.34,
+        0.075,
+        0.09,
+        brassMaterial,
+        RELEASE_LATCH_CLOSED_X,
+        0.09,
+        0
+      );
+
+      const releaseGear = new THREE.Mesh(
+        new THREE.TorusGeometry(0.11, 0.025, 8, 18),
+        brightBrassMaterial
+      );
+      releaseGear.position.set(0.3, 0.18, 0);
+      releaseGroup.add(releaseGear);
+
+      const releaseLampMaterial = new THREE.MeshStandardMaterial({
+        color: 0x7a6b4c,
+        emissive: 0x180d06,
+        metalness: 0.4,
+        roughness: 0.4
+      });
+      const releaseLamp = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 14, 8),
+        releaseLampMaterial
+      );
+      releaseLamp.position.set(0.39, 0.12, 0.15);
+      releaseGroup.add(releaseLamp);
+
+      const releaseLabel = makeTextSprite("MECHANICAL RELEASE", 1.15);
+      releaseLabel.position.set(2.55, 0.77, 2.57);
+      solidRoot.add(releaseLabel);
+
+      const DRAWER_CLOSED_Z = 3.02;
+      const DRAWER_OPEN_Z = 4.47;
+      const drawer = new THREE.Group();
+      drawer.position.set(0, -0.67, DRAWER_CLOSED_Z);
+      solidRoot.add(drawer);
+
+      const drawerFront = addBox(
+        drawer,
+        2.25,
+        0.58,
+        0.16,
+        woodMaterial,
+        0,
+        0,
+        0
+      );
+      drawerFront.userData.drawerAction = true;
+
+      const drawerKnob = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 18, 12),
+        brightBrassMaterial
+      );
+      drawerKnob.position.set(0, 0, 0.12);
+      drawerKnob.userData.drawerAction = true;
+      drawer.add(drawerKnob);
+
+      const drawerStar = new THREE.Mesh(starGeometry, brightBrassMaterial);
+      drawerStar.position.set(0, 0, 0.086);
+      drawerStar.userData.drawerAction = true;
+      drawer.add(drawerStar);
+
+      addBox(drawer, 2.0, 0.1, 1.28, darkWoodMaterial, 0, -0.25, -0.65);
+      addBox(drawer, 0.08, 0.18, 1.28, darkWoodMaterial, -0.98, -0.16, -0.65);
+      addBox(drawer, 0.08, 0.18, 1.28, darkWoodMaterial, 0.98, -0.16, -0.65);
+      addBox(drawer, 2.0, 0.18, 0.08, darkWoodMaterial, 0, -0.16, -1.28);
+
+      const gemRoot = new THREE.Group();
+      gemRoot.position.set(0, 0.02, -0.48);
+      gemRoot.visible = false;
+      drawer.add(gemRoot);
+
+      const gemMaterial = new THREE.MeshStandardMaterial({
+        color: 0x79e7df,
+        emissive: 0x125c5b,
+        emissiveIntensity: 0.75,
+        metalness: 0.16,
+        roughness: 0.12
+      });
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.27, 0), gemMaterial);
+      gem.scale.set(0.82, 1.3, 0.82);
+      gem.userData.gemCollect = true;
+      gemRoot.add(gem);
+
+      const gemRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.24, 0.025, 8, 28),
+        brightBrassMaterial
+      );
+      gemRing.rotation.x = -Math.PI / 2;
+      gemRing.position.y = -0.2;
+      gemRoot.add(gemRing);
+
+      const gemLight = new THREE.PointLight(0x83ffe7, 0.85, 2.2);
+      gemLight.position.y = 0.2;
+      gemRoot.add(gemLight);
+
+      // -----------------------------------------------------------------------
+      // Rear engraved clue: rules and sensor diagram, but no solution vector
+      // -----------------------------------------------------------------------
+
+      addBox(solidRoot, 5.05, 2.6, 0.12, darkWoodMaterial, 0, 0.1, -3.16);
+
+      const rearClue = createCanvasTexture(1024, 512, (context, w, h) => {
+        context.fillStyle = "#28180f";
+        context.fillRect(0, 0, w, h);
+        context.strokeStyle = "#b99658";
+        context.lineWidth = 9;
+        context.strokeRect(12, 12, w - 24, h - 24);
+        context.strokeStyle = "#6f532f";
+        context.lineWidth = 2;
+        context.strokeRect(26, 26, w - 52, h - 52);
+
+        context.textAlign = "center";
+        context.fillStyle = "#e4c785";
+        context.font = "34px Georgia";
+        context.fillText("OPTICAL MEMORY · REAR CLUE", w / 2, 62);
+        context.font = "23px Georgia";
+        context.fillStyle = "#cdb584";
+        context.fillText("Ideal reflection exchanges the two travel axes.", w / 2, 102);
+
+        context.textAlign = "left";
+        context.fillStyle = "#efd596";
+        context.font = "31px Georgia";
+        context.fillText("SLASH  /", 64, 157);
+        context.fillText("BACKSLASH  \\", 350, 157);
+
+        context.strokeStyle = "#e0bd72";
+        context.lineWidth = 10;
+        context.beginPath();
+        context.moveTo(92, 316);
+        context.lineTo(222, 186);
+        context.stroke();
+
+        context.beginPath();
+        context.moveTo(390, 186);
+        context.lineTo(520, 316);
+        context.stroke();
+
+        context.fillStyle = "#d8c399";
+        context.font = "24px monospace";
+        context.fillText("(dx,dz) → (−dz,−dx)", 58, 367);
+        context.fillText("(dx,dz) → (dz,dx)", 354, 367);
+
+        context.strokeStyle = "#8c7246";
+        context.lineWidth = 3;
+        context.beginPath();
+        context.moveTo(610, 140);
+        context.lineTo(610, 411);
+        context.stroke();
+
+        context.fillStyle = "#efd596";
+        context.font = "28px Georgia";
+        context.textAlign = "center";
+        context.fillText("DIRECTIONAL SENSOR", 812, 151);
+        context.strokeRect(759, 185, 105, 118);
+
+        context.strokeStyle = "#9fe6c2";
+        context.fillStyle = "#9fe6c2";
+        context.lineWidth = 8;
+        context.beginPath();
+        context.moveTo(811, 345);
+        context.lineTo(811, 222);
+        context.stroke();
+        context.beginPath();
+        context.moveTo(811, 204);
+        context.lineTo(794, 231);
+        context.lineTo(828, 231);
+        context.closePath();
+        context.fill();
+
+        context.font = "23px Georgia";
+        context.fillText("NORTH TRAVEL", 811, 386);
+        context.fillStyle = "#d8b9a2";
+        context.font = "20px Georgia";
+        context.fillText("South aperture accepts", 811, 420);
+        context.fillText("All other approaches reject", 811, 449);
+
+        context.fillStyle = "#a8936d";
+        context.font = "19px Georgia";
+        context.fillText("Board north is upward in the Top camera view.", w / 2, 485);
+      });
+
+      const rearClueMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.8, 2.4),
+        new THREE.MeshBasicMaterial({ map: rearClue.texture })
+      );
+      rearClueMesh.rotation.y = Math.PI;
+      rearClueMesh.position.set(0, 0.1, -3.226);
+      solidRoot.add(rearClueMesh);
+
+      // -----------------------------------------------------------------------
+      // Visible beam: shared GPU resources, logical path supplied by traceBeam
+      // -----------------------------------------------------------------------
+
+      const beamGeometry = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+      const beamCoreMaterial = new THREE.MeshBasicMaterial({
+        color: 0xc4ffff,
+        toneMapped: false
+      });
+      const beamGlowMaterial = new THREE.MeshBasicMaterial({
+        color: 0x27e5e5,
+        transparent: true,
+        opacity: 0.16,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+      });
+      const beamUp = new THREE.Vector3(0, 1, 0);
+
+      function clearBeam() {
+        while (beamRoot.children.length) {
+          beamRoot.remove(beamRoot.children[beamRoot.children.length - 1]);
+        }
+      }
+
+      function hideBeam() {
+        clearBeam();
+        beamRoot.visible = false;
+      }
+
+      function addBeamSegment(start, end, radius, material) {
+        const direction = new THREE.Vector3().subVectors(end, start);
+        const length = direction.length();
+        if (length < 0.00001) return;
+
+        const segment = new THREE.Mesh(beamGeometry, material);
+        segment.position.copy(start).add(end).multiplyScalar(0.5);
+        segment.quaternion.setFromUnitVectors(beamUp, direction.normalize());
+        segment.scale.set(radius, length, radius);
+        segment.renderOrder = material === beamCoreMaterial ? 6 : 5;
+        beamRoot.add(segment);
+      }
+
+      function clippedVisualPoints(trace) {
+        const points = trace.path.map(([x, z]) => cellToWorld(x, z, BEAM_Y));
+        const lastIndex = points.length - 1;
+        if (lastIndex < 1) return points;
+
+        if (trace.outcome === "ABSORBER") {
+          const [x, z] = trace.path[lastIndex];
+          const clipDistance = absorberKeys.has(`${x},${z}`)
+            ? ABSORBER_SIZE / 2
+            : 0.22;
+          const direction = points[lastIndex]
+            .clone()
+            .sub(points[lastIndex - 1])
+            .setY(0)
+            .normalize();
+          points[lastIndex].addScaledVector(direction, -clipDistance);
+        } else if (
+          trace.outcome === "SOLVED" ||
+          trace.outcome === "WRONG_FACE"
+        ) {
+          const direction = points[lastIndex]
+            .clone()
+            .sub(points[lastIndex - 1])
+            .setY(0)
+            .normalize();
+          points[lastIndex].addScaledVector(direction, -SENSOR_HALF);
+        } else if (trace.outcome === "BOUNDARY") {
+          const start = points[lastIndex - 1];
+          const attempted = points[lastIndex];
+          const delta = attempted.clone().sub(start);
+          let fraction = 1;
+
+          if (delta.x > 0.000001) {
+            fraction = Math.min(fraction, (BOARD_LIMIT_X - start.x) / delta.x);
+          } else if (delta.x < -0.000001) {
+            fraction = Math.min(fraction, (-BOARD_LIMIT_X - start.x) / delta.x);
+          }
+
+          if (delta.z > 0.000001) {
+            fraction = Math.min(fraction, (BOARD_LIMIT_Z - start.z) / delta.z);
+          } else if (delta.z < -0.000001) {
+            fraction = Math.min(fraction, (-BOARD_LIMIT_Z - start.z) / delta.z);
+          }
+
+          fraction = THREE.MathUtils.clamp(fraction, 0, 1);
+          points[lastIndex] = start.clone().addScaledVector(delta, fraction);
+        }
+
+        return points;
+      }
+
+      function drawBeam(trace) {
+        clearBeam();
+        const points = clippedVisualPoints(trace);
+        for (let i = 0; i < points.length - 1; i++) {
+          addBeamSegment(points[i], points[i + 1], 0.06, beamGlowMaterial);
+          addBeamSegment(points[i], points[i + 1], 0.017, beamCoreMaterial);
+        }
+        beamRoot.visible = true;
+      }
+
+      // -----------------------------------------------------------------------
+      // UI state, animation, and guarded game actions
+      // -----------------------------------------------------------------------
+
+      function refreshUI() {
+        phaseElement.textContent = phase;
+        moveElement.textContent = String(moveCount);
+
+        mirrorButtonRecords.forEach(({ button, orientation }, index) => {
+          button.disabled = phase !== "READY";
+          const turning = phase === "MIRROR_MOVING" && activeMirror === index;
+          const orientationName = mirrorState[index] === 0 ? "Slash /" : "Backslash \\";
+          orientation.textContent = turning ? "Turning…" : orientationName;
+          button.setAttribute(
+            "aria-label",
+            `Rotate mirror M${index + 1} clockwise. Current orientation: ${orientationName}.`
+          );
+        });
+
+        releaseButton.disabled = !(phase === "READY" && isSolved(mirrorState));
+        releaseButton.textContent = phase === "RELEASING" ? "Releasing…" : "Release";
+        openDrawerButton.disabled = phase !== "UNLOCKED";
+        openDrawerButton.textContent = phase === "OPENING" ? "Opening…" : "Open drawer";
+        collectButton.disabled = phase !== "OPEN";
+      }
+
+      function applyTraceStatus(trace) {
+        let accepted = false;
+        let status;
+        let message;
+        let screenDetail = "NORTH TRAVEL ONLY";
+
+        if (trace.outcome === "SOLVED") {
+          accepted = true;
+          status = "SENSOR ACCEPTED — north-traveling beam entered from the south.";
+          message = "The optical sensor accepts the beam. The mechanical Release is available.";
+          screenDetail = "NORTH ENTRY";
+        } else if (trace.outcome === "ABSORBER") {
+          status = "SENSOR REJECTED — the beam terminates at an absorber.";
+          message = "The beam terminates in a matte absorbing block.";
+        } else if (trace.outcome === "BOUNDARY") {
+          status = "SENSOR REJECTED — the beam reaches the board boundary.";
+          message = "The beam leaves the recessed board without reaching the sensor.";
+        } else if (trace.outcome === "WRONG_FACE") {
+          status = "SENSOR REJECTED — wrong entry face or travel direction.";
+          message = "The sensor housing is reached, but its directional receiver rejects the approach.";
+          screenDetail = "WRONG APPROACH";
+        } else {
+          status = "SENSOR REJECTED — the beam follows a repeating path.";
+          message = "The ideal beam has entered a repeated position-and-direction state.";
+        }
+
+        sensorStatusElement.dataset.accepted = String(accepted);
+        sensorStatusElement.textContent = status;
+        messageElement.textContent = message;
+        updateSensorScreen(accepted, screenDetail);
+        updateSensorVisual(accepted);
+        releaseLampMaterial.color.setHex(accepted ? 0x8ce0b3 : 0x7a6b4c);
+        releaseLampMaterial.emissive.setHex(accepted ? 0x27835c : 0x180d06);
+      }
+
+      function setBeamInterruptedStatus() {
+        sensorStatusElement.dataset.accepted = "false";
+        sensorStatusElement.textContent = "SENSOR REJECTED — beam interrupted during mirror motion.";
+        updateSensorScreen(false, "BEAM INTERRUPTED");
+        updateSensorVisual(false);
+        releaseLampMaterial.color.setHex(0x7a6b4c);
+        releaseLampMaterial.emissive.setHex(0x180d06);
+      }
+
+      function easeInOut(t) {
+        return t < 0.5
+          ? 4 * t * t * t
+          : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function startAnimation(duration, update, complete) {
+        const animation = {
+          token: generation,
+          start: performance.now(),
+          duration,
+          update,
+          complete
+        };
+        activeAnimations.add(animation);
+        return animation;
+      }
+
+      function updateAnimations(now) {
+        for (const animation of Array.from(activeAnimations)) {
+          if (animation.token !== generation) {
+            activeAnimations.delete(animation);
+            continue;
+          }
+
+          const raw = Math.min(1, (now - animation.start) / animation.duration);
+          animation.update(easeInOut(raw), raw);
+
+          if (raw >= 1) {
+            activeAnimations.delete(animation);
+            animation.complete();
+          }
+        }
+      }
+
+      function requestMirrorToggle(index) {
+        if (phase !== "READY" || activeAnimations.size !== 0) return false;
+        if (!Number.isInteger(index) || index < 0 || index >= 5) return false;
+
+        ensureAudio();
+        const oldState = mirrorState.slice();
+        const pendingState = toggleMirror(oldState, index);
+
+        phase = "MIRROR_MOVING";
+        activeMirror = index;
+        hideBeam();
+        setBeamInterruptedStatus();
+        messageElement.textContent = `M${index + 1} is making one clockwise quarter-turn.`;
+        refreshUI();
+        soundEffect("turn");
+
+        const pivot = mirrors[index].pivot;
+        const startRotation = pivot.rotation.y;
+        const targetRotation = startRotation - Math.PI / 2;
+
+        startAnimation(
+          300,
+          eased => {
+            pivot.rotation.y = startRotation + (targetRotation - startRotation) * eased;
+          },
+          () => {
+            pivot.rotation.y = targetRotation;
+            mirrorState = pendingState;
+            mirrors[index].bit = pendingState[index];
+            activeMirror = -1;
+            moveCount += 1;
+            phase = "READY";
+
+            const trace = traceBeam(mirrorState);
+            drawBeam(trace);
+            applyTraceStatus(trace);
+            if (trace.outcome === "SOLVED") soundEffect("accept");
+            refreshUI();
+          }
+        );
+
+        return true;
+      }
+
+      function requestRelease() {
+        if (phase !== "READY") return false;
+
+        ensureAudio();
+        const trace = traceBeam(mirrorState);
+        if (trace.outcome !== "SOLVED") {
+          applyTraceStatus(trace);
+          messageElement.textContent =
+            "Release rejected: the current beam is not accepted by the directional sensor.";
+          soundEffect("reject");
+          refreshUI();
+          return false;
+        }
+
+        phase = "RELEASING";
+        drawBeam(trace);
+        applyTraceStatus(trace);
+        messageElement.textContent =
+          "Sensor signal confirmed. The mechanical release is operating.";
+        refreshUI();
+        soundEffect("release");
+
+        const leverStart = releaseLever.rotation.z;
+        const latchStart = releaseLatch.position.x;
+        const gearStart = releaseGear.rotation.y;
+
+        startAnimation(
+          950,
+          eased => {
+            releaseLever.rotation.z = leverStart - 1.18 * eased;
+            releaseLatch.position.x = latchStart + 0.4 * eased;
+            releaseGear.rotation.y = gearStart + Math.PI * 2 * eased;
+          },
+          () => {
+            releaseLever.rotation.z = leverStart - 1.18;
+            releaseLatch.position.x = latchStart + 0.4;
+            phase = "UNLOCKED";
+            messageElement.textContent =
+              "The release has settled. Use Open drawer to operate the final compartment.";
+            soundEffect("unlock");
+            refreshUI();
+          }
+        );
+
+        return true;
+      }
+
+      function requestOpenDrawer() {
+        if (phase !== "UNLOCKED") return false;
+
+        ensureAudio();
+        phase = "OPENING";
+        messageElement.textContent = "The released drawer is sliding open.";
+        refreshUI();
+        soundEffect("open");
+
+        const startZ = drawer.position.z;
+        startAnimation(
+          1100,
+          eased => {
+            drawer.position.z = startZ + (DRAWER_OPEN_Z - startZ) * eased;
+          },
+          () => {
+            drawer.position.z = DRAWER_OPEN_Z;
+            phase = "OPEN";
+            gemRoot.visible = true;
+            messageElement.textContent =
+              "The drawer is fully open. Collect the aquamarine gemstone.";
+            refreshUI();
+          }
+        );
+
+        return true;
+      }
+
+      function requestCollectGem() {
+        if (phase !== "OPEN" || !gemRoot.visible || collected) return false;
+
+        ensureAudio();
+        collected = true;
+        phase = "COMPLETED";
+        gemRoot.visible = false;
+        completionText.textContent =
+          `Aquamarine collected in ${moveCount} mirror ${moveCount === 1 ? "move" : "moves"}.`;
+        completionElement.hidden = false;
+        messageElement.textContent =
+          "The aquamarine is yours. The Chamber of Reflections is complete.";
+        soundEffect("collect");
+        refreshUI();
+        return true;
+      }
+
+      function resetGame() {
+        generation += 1;
+        activeAnimations.clear();
+
+        mirrorState = INITIAL_STATE.slice();
+        phase = "READY";
+        moveCount = 0;
+        activeMirror = -1;
+        collected = false;
+
+        mirrors.forEach((mirror, index) => {
+          mirror.pivot.rotation.set(0, MIRROR_BASE_ROTATION, 0);
+          mirror.bit = mirrorState[index];
+        });
+
+        releaseLever.rotation.set(0, 0, 0);
+        releaseLatch.position.x = RELEASE_LATCH_CLOSED_X;
+        releaseGear.rotation.set(0, 0, 0);
+        drawer.position.z = DRAWER_CLOSED_Z;
+        gemRoot.visible = false;
+        gem.rotation.set(0, 0, 0);
+        completionElement.hidden = true;
+
+        const initialTrace = traceBeam(mirrorState);
+        drawBeam(initialTrace);
+        applyTraceStatus(initialTrace);
+        setCameraView("overview");
+        refreshUI();
+      }
+
+      // -----------------------------------------------------------------------
+      // Camera views and nearest-visible-hit interaction
+      // -----------------------------------------------------------------------
+
+      const cameraButtons = Array.from(document.querySelectorAll("[data-view]"));
+
+      function setCameraView(name) {
+        let position;
+        let target;
+        let up = new THREE.Vector3(0, 1, 0);
+
+        if (name === "top") {
+          const distance = camera.aspect < 1.25 ? 16 : 13;
+          position = new THREE.Vector3(0, distance, 0.001);
+          target = new THREE.Vector3(0, 0, 0);
+          up = new THREE.Vector3(0, 0, -1);
+        } else if (name === "front") {
+          position = new THREE.Vector3(0, 3.9, 11.5);
+          target = new THREE.Vector3(0, -0.35, 0);
+        } else if (name === "rear") {
+          position = new THREE.Vector3(0, 2.2, -11.2);
+          target = new THREE.Vector3(0, -0.05, -1.9);
+        } else {
+          name = "overview";
+          position = new THREE.Vector3(8.2, 7.3, 10.6);
+          target = new THREE.Vector3(0, -0.3, 0);
+        }
+
+        camera.up.copy(up);
+        camera.position.copy(position);
+        controls.target.copy(target);
+        camera.lookAt(target);
+        controls.update();
+
+        cameraButtons.forEach(button => {
+          button.setAttribute("aria-pressed", String(button.dataset.view === name));
+        });
+      }
+
+      cameraButtons.forEach(button => {
+        button.addEventListener("click", () => setCameraView(button.dataset.view));
+      });
+
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      function isActuallyVisible(object) {
+        for (let current = object; current; current = current.parent) {
+          if (!current.visible) return false;
+        }
+        return true;
+      }
+
+      function nearestVisibleSolid(event) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.set(
+          ((event.clientX - rect.left) / rect.width) * 2 - 1,
+          -((event.clientY - rect.top) / rect.height) * 2 + 1
+        );
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const hits = raycaster.intersectObjects(solidRoot.children, true);
+        for (const hit of hits) {
+          if (!hit.object.isMesh || !isActuallyVisible(hit.object)) continue;
+          return hit.object;
+        }
+        return null;
+      }
+
+      function findUserData(object, key) {
+        for (let current = object; current; current = current.parent) {
+          if (
+            current.userData &&
+            Object.prototype.hasOwnProperty.call(current.userData, key)
+          ) {
+            return current.userData[key];
+          }
+        }
+        return undefined;
+      }
+
+      function handleCanvasActivation(event) {
+        const hit = nearestVisibleSolid(event);
+        if (!hit) return;
+
+        const mirrorIndex = findUserData(hit, "mirrorIndex");
+        if (Number.isInteger(mirrorIndex)) {
+          requestMirrorToggle(mirrorIndex);
+          return;
+        }
+
+        if (findUserData(hit, "gemCollect") === true) {
+          requestCollectGem();
+          return;
+        }
+
+        if (findUserData(hit, "drawerAction") === true) {
+          requestOpenDrawer();
+        }
+      }
+
+      let pointerStart = null;
+      renderer.domElement.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        pointerStart = {
+          id: event.pointerId,
+          x: event.clientX,
+          y: event.clientY
+        };
+      });
+
+      renderer.domElement.addEventListener("pointerup", event => {
+        if (!pointerStart || pointerStart.id !== event.pointerId) return;
+        const movement = Math.hypot(
+          event.clientX - pointerStart.x,
+          event.clientY - pointerStart.y
+        );
+        pointerStart = null;
+        if (movement <= 6) handleCanvasActivation(event);
+      });
+
+      renderer.domElement.addEventListener("pointercancel", () => {
+        pointerStart = null;
+      });
+
+      releaseButton.addEventListener("click", requestRelease);
+      openDrawerButton.addEventListener("click", requestOpenDrawer);
+      collectButton.addEventListener("click", requestCollectGem);
+
+      resetButton.addEventListener("click", () => {
+        ensureAudio();
+        resetGame();
+        soundEffect("reset");
+      });
+
+      muteButton.addEventListener("click", () => {
+        muted = !muted;
+        muteButton.textContent = muted ? "Unmute" : "Mute";
+        muteButton.setAttribute("aria-pressed", String(muted));
+        if (!muted) {
+          ensureAudio();
+          tone(330, 440, 0.08, "sine", 0.015);
+        }
+      });
+
+      function onResize() {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        camera.aspect = width / Math.max(1, height);
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(width, height, false);
+      }
+
+      window.addEventListener("resize", onResize, { passive: true });
+
+      // -----------------------------------------------------------------------
+      // One continuous elapsed-time rendering loop
+      // -----------------------------------------------------------------------
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        updateAnimations(now);
+        controls.update();
+
+        if (gemRoot.visible && !collected) {
+          gem.rotation.y = now * 0.001 * 0.9;
+          gem.rotation.x = 0.12 + Math.sin(now * 0.0015) * 0.08;
+        }
+
+        beamGlowMaterial.opacity = 0.145 + Math.sin(now * 0.004) * 0.025;
+        renderer.render(scene, camera);
+      }
+
+      onResize();
+      resetGame();
+      requestAnimationFrame(animate);
+    }
+  </script>
+</body>
+</html>

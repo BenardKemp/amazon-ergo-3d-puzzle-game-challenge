@@ -1,0 +1,19 @@
+Run locally
+Save the source as index.html.
+In that directory, run:
+python -m http.server 8000
+Open http://localhost:8000 in a current desktop browser.
+Internet access is required to load the pinned Three.js CDN modules. Console inspection is available through window.puzzleDebug, including defensive getState(), getPhase(), and getMoveCount() helpers.
+
+State machine
+Placement: READY → MOVING → READY
+Completion: READY → RELEASING → UNLOCKED → OPENING → OPEN → COMPLETED
+Reset invalidates outstanding animation jobs and returns every phase to READY.
+The location array is the sole logical source of truth. Rendering, plate heights, slots, dial values, and indicators are derived from it. Moving weights remain scene-level objects during transit, avoiding reparenting jumps.
+
+Known limitations
+This is a fictional mechanism, not a physics simulation.
+CDN access is required; there is no offline bundled fallback.
+Procedural text is optimized for the supplied camera presets rather than localization or very small screens.
+Audio depends on browser Web Audio support and begins only after user interaction.
+Browser tests have not been executed in this environment.

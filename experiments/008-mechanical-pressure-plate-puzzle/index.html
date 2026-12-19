@@ -1,0 +1,2416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Chamber of Balance</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --brass: #d6b36a;
+      --ink: #17120e;
+      --panel: rgba(22, 17, 13, 0.91);
+      --muted: #c8bca8;
+      --good: #80d69b;
+      --bad: #ef9486;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #100d0b;
+      color: #f4ecdc;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    button {
+      border: 1px solid #8f7343;
+      border-radius: 5px;
+      padding: 6px 9px;
+      background: linear-gradient(#4b3b25, #2c2319);
+      color: #f6e8c8;
+      font: 600 12px/1.2 system-ui, sans-serif;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: #e2c47e;
+      filter: brightness(1.15);
+    }
+
+    button:focus-visible {
+      outline: 2px solid #8fd7ef;
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    button.selected {
+      border-color: #8ee9ff;
+      box-shadow: 0 0 0 2px rgba(86, 205, 238, 0.35);
+      background: linear-gradient(#275363, #19333d);
+    }
+
+    button.ready {
+      border-color: #91e6aa;
+      box-shadow: 0 0 10px rgba(95, 232, 143, 0.45);
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+    }
+
+    #scene canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui {
+      position: fixed;
+      z-index: 10;
+      top: 12px;
+      left: 12px;
+      width: 330px;
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
+      padding: 14px;
+      border: 1px solid rgba(207, 172, 99, 0.55);
+      border-radius: 9px;
+      background: var(--panel);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.42);
+      scrollbar-width: thin;
+    }
+
+    #ui h1 {
+      margin: 0 0 5px;
+      color: var(--brass);
+      font-size: 21px;
+      font-weight: normal;
+      letter-spacing: 0.03em;
+    }
+
+    #ui h2 {
+      margin: 12px 0 6px;
+      color: #dec48d;
+      font: 700 11px/1.2 system-ui, sans-serif;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    #ui p {
+      margin: 5px 0;
+      color: var(--muted);
+      font: 12px/1.4 system-ui, sans-serif;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .readout {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      font: 12px/1.35 system-ui, sans-serif;
+    }
+
+    .readout div {
+      padding: 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.055);
+      text-align: center;
+    }
+
+    #selectedLabel, #moveLabel, #phaseLabel {
+      font-family: system-ui, sans-serif;
+      font-size: 12px;
+    }
+
+    #feedback {
+      min-height: 36px;
+      margin-top: 8px;
+      padding: 7px;
+      border-left: 3px solid #b89351;
+      background: rgba(255, 255, 255, 0.045);
+      color: #f1dfb7;
+      font: 12px/1.4 system-ui, sans-serif;
+    }
+
+    #cameraBar {
+      position: fixed;
+      z-index: 10;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      gap: 5px;
+      padding: 7px;
+      border: 1px solid rgba(207, 172, 99, 0.4);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
+    #help {
+      position: fixed;
+      z-index: 8;
+      right: 12px;
+      bottom: 12px;
+      max-width: 430px;
+      padding: 8px 11px;
+      border-radius: 7px;
+      background: rgba(20, 16, 12, 0.82);
+      color: #d8cbb4;
+      font: 12px/1.4 system-ui, sans-serif;
+      pointer-events: none;
+    }
+
+    #completion {
+      position: fixed;
+      z-index: 30;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(5, 8, 12, 0.46);
+      pointer-events: none;
+    }
+
+    #completion .card {
+      width: min(440px, calc(100vw - 40px));
+      padding: 26px;
+      border: 1px solid #82c9e8;
+      border-radius: 12px;
+      background: rgba(16, 27, 35, 0.96);
+      box-shadow: 0 0 45px rgba(76, 177, 226, 0.28);
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    #completion h2 {
+      margin: 0 0 8px;
+      color: #9cddff;
+      font-weight: normal;
+    }
+
+    #completion p {
+      color: #e4edf1;
+      font: 14px/1.5 system-ui, sans-serif;
+    }
+
+    #loading, #fatal {
+      position: fixed;
+      z-index: 100;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 25px;
+      background: #111;
+      color: #ead8b2;
+      font: 16px/1.5 system-ui, sans-serif;
+      text-align: center;
+    }
+
+    #fatal {
+      background: #210f0f;
+      color: #ffc6bd;
+    }
+
+    #fatalInner {
+      max-width: 680px;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 760px) {
+      #ui { width: 290px; }
+      #cameraBar { top: auto; bottom: 12px; }
+      #help { display: none; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="scene" aria-label="Interactive 3D antique puzzle box"></main>
+
+  <div id="loading">Loading The Chamber of Balance…</div>
+  <div id="fatal" hidden>
+    <div id="fatalInner"></div>
+  </div>
+
+  <aside id="ui" aria-label="Puzzle controls">
+    <h1>The Chamber of Balance</h1>
+    <p>
+      Inspect the <strong>Rear</strong> engraving. Select a numbered weight, then choose
+      a plate or the tray. Every plate must hold exactly two weights, and all six must be used.
+    </p>
+
+    <div id="selectedLabel">Selected: none</div>
+    <div id="moveLabel">Accepted moves: 0</div>
+    <div id="phaseLabel">Mechanism: Ready</div>
+    <div id="feedback" role="status" aria-live="polite"></div>
+
+    <h2>Plate loads</h2>
+    <div id="plateReadout" class="readout"></div>
+
+    <h2>Weights</h2>
+    <div id="weightButtons" class="row"></div>
+
+    <h2>Move selected weight</h2>
+    <div class="row">
+      <button type="button" data-destination="A">To Plate A</button>
+      <button type="button" data-destination="B">To Plate B</button>
+      <button type="button" data-destination="C">To Plate C</button>
+      <button type="button" data-destination="T">Return to Tray</button>
+    </div>
+
+    <h2>Mechanism</h2>
+    <div class="row">
+      <button id="releaseButton" type="button">Activate Release</button>
+      <button id="openButton" type="button">Open Drawer</button>
+      <button id="collectButton" type="button">Collect Sapphire</button>
+    </div>
+
+    <h2>Game</h2>
+    <div class="row">
+      <button id="resetButton" type="button">Reset</button>
+      <button id="againButton" type="button" hidden>Play Again</button>
+      <button id="muteButton" type="button" aria-pressed="false">Mute</button>
+    </div>
+  </aside>
+
+  <nav id="cameraBar" aria-label="Camera views">
+    <button type="button" data-camera="Front">Front</button>
+    <button type="button" data-camera="Top">Top</button>
+    <button type="button" data-camera="Rear">Rear</button>
+    <button type="button" data-camera="Overview">Overview</button>
+  </nav>
+
+  <div id="help">
+    Drag: orbit · Wheel: zoom · Right-drag: pan · Click a weight, then a plate or tray.
+    A click is ignored after an orbit drag.
+  </div>
+
+  <section id="completion" hidden aria-live="polite">
+    <div class="card">
+      <h2>The Sapphire Is Yours</h2>
+      <p id="completionText"></p>
+      <button id="completionReset" type="button">Reset and Play Again</button>
+    </div>
+  </section>
+
+  <noscript>This game requires JavaScript and WebGL.</noscript>
+
+  <script type="module">
+    const loadingElement = document.getElementById("loading");
+    const fatalElement = document.getElementById("fatal");
+    const fatalInner = document.getElementById("fatalInner");
+
+    function showFatal(title, detail) {
+      loadingElement.hidden = true;
+      fatalElement.hidden = false;
+      fatalInner.textContent = `${title}\n\n${detail}`;
+    }
+
+    let THREE;
+    let OrbitControls;
+
+    try {
+      THREE = await import("three");
+      ({ OrbitControls } = await import("three/addons/controls/OrbitControls.js"));
+    } catch (error) {
+      showFatal(
+        "Three.js could not be loaded from the pinned CDN.",
+        `Check your internet connection, CDN access, and browser import-map support.\n${error?.message || error}`
+      );
+    }
+
+    if (THREE && OrbitControls) {
+      try {
+        initializeGame(THREE, OrbitControls);
+        loadingElement.hidden = true;
+      } catch (error) {
+        console.error(error);
+        showFatal(
+          "The game could not initialize.",
+          `WebGL may be unavailable or disabled. Try a current desktop browser with hardware acceleration enabled.\n${error?.message || error}`
+        );
+      }
+    }
+
+    function initializeGame(THREE, OrbitControls) {
+      "use strict";
+
+      // -----------------------------------------------------------------------
+      // DOM and renderer
+      // -----------------------------------------------------------------------
+
+      const container = document.getElementById("scene");
+      const feedbackElement = document.getElementById("feedback");
+      const selectedLabel = document.getElementById("selectedLabel");
+      const moveLabel = document.getElementById("moveLabel");
+      const phaseLabel = document.getElementById("phaseLabel");
+      const plateReadout = document.getElementById("plateReadout");
+      const weightButtonsContainer = document.getElementById("weightButtons");
+      const releaseButton = document.getElementById("releaseButton");
+      const openButton = document.getElementById("openButton");
+      const collectButton = document.getElementById("collectButton");
+      const resetButton = document.getElementById("resetButton");
+      const againButton = document.getElementById("againButton");
+      const muteButton = document.getElementById("muteButton");
+      const completionElement = document.getElementById("completion");
+      const completionText = document.getElementById("completionText");
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x17130f);
+      scene.fog = new THREE.Fog(0x17130f, 25, 52);
+
+      const camera = new THREE.PerspectiveCamera(
+        42,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        100
+      );
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: "high-performance"
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      container.appendChild(renderer.domElement);
+
+      renderer.domElement.addEventListener("webglcontextlost", event => {
+        event.preventDefault();
+        showFatal(
+          "The WebGL context was lost.",
+          "Reload the page after restoring graphics acceleration or closing other GPU-intensive applications."
+        );
+      });
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.minDistance = 5;
+      controls.maxDistance = 32;
+      controls.minPolarAngle = 0.03;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.target.set(0, 1.8, 0);
+
+      let cameraFlight = null;
+      controls.addEventListener("start", () => {
+        cameraFlight = null;
+      });
+
+      // -----------------------------------------------------------------------
+      // Exact logical model and public console API
+      // -----------------------------------------------------------------------
+
+      const TARGETS = Object.freeze({ A: 4, B: 7, C: 10 });
+      const PLATE_NAMES = Object.freeze(["A", "B", "C"]);
+      const VALID_DESTINATIONS = new Set(["T", "A", "B", "C"]);
+
+      function freshState() {
+        return ["T", "T", "T", "T", "T", "T"];
+      }
+
+      function isValidState(candidate) {
+        if (!Array.isArray(candidate) || candidate.length !== 6) return false;
+
+        const counts = { A: 0, B: 0, C: 0 };
+
+        for (let i = 0; i < 6; i++) {
+          if (!Object.prototype.hasOwnProperty.call(candidate, i)) return false;
+
+          const location = candidate[i];
+          if (location === "T") continue;
+
+          if (location !== "A" && location !== "B" && location !== "C") {
+            return false;
+          }
+
+          counts[location]++;
+          if (counts[location] > 2) return false;
+        }
+
+        return true;
+      }
+
+      function getPlateStats(state) {
+        if (!isValidState(state)) {
+          throw new Error("getPlateStats: malformed puzzle state");
+        }
+
+        const stats = {
+          A: { count: 0, total: 0 },
+          B: { count: 0, total: 0 },
+          C: { count: 0, total: 0 }
+        };
+
+        for (let i = 0; i < 6; i++) {
+          const location = state[i];
+          if (location === "T") continue;
+
+          stats[location].count++;
+          stats[location].total += i + 1;
+        }
+
+        return stats;
+      }
+
+      function moveWeight(state, weightId, destination) {
+        if (!isValidState(state)) {
+          throw new Error("moveWeight: malformed puzzle state");
+        }
+        if (!Number.isInteger(weightId) || weightId < 1 || weightId > 6) {
+          throw new Error("moveWeight: weightId must be an integer from 1 through 6");
+        }
+        if (!VALID_DESTINATIONS.has(destination)) {
+          throw new Error("moveWeight: destination must be exactly T, A, B, or C");
+        }
+
+        const currentLocation = state[weightId - 1];
+        if (destination === currentLocation) return null;
+
+        if (destination !== "T") {
+          const stats = getPlateStats(state);
+          if (stats[destination].count >= 2) return null;
+        }
+
+        const next = state.slice();
+        next[weightId - 1] = destination;
+        return next;
+      }
+
+      function isSolved(state) {
+        if (!isValidState(state)) return false;
+
+        const stats = getPlateStats(state);
+        return PLATE_NAMES.every(plate =>
+          stats[plate].count === 2 &&
+          stats[plate].total === TARGETS[plate]
+        );
+      }
+
+      let locations = freshState();
+      let phase = "READY";
+      let moveCount = 0;
+      let selectedWeight = null;
+      let generation = 0;
+      let jobs = [];
+
+      window.puzzleDebug = Object.freeze({
+        isValidState,
+        getPlateStats,
+        moveWeight,
+        isSolved,
+        getState: () => locations.slice(),
+        getPhase: () => phase,
+        getMoveCount: () => moveCount
+      });
+
+      // -----------------------------------------------------------------------
+      // Procedural textures and materials
+      // -----------------------------------------------------------------------
+
+      function seededRandom(seed) {
+        return function () {
+          seed |= 0;
+          seed = seed + 0x6D2B79F5 | 0;
+          let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+          t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+          return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+      }
+
+      function makeCanvas(width, height) {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        return canvas;
+      }
+
+      function toTexture(canvas) {
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        return texture;
+      }
+
+      function createWoodTexture() {
+        const canvas = makeCanvas(512, 512);
+        const ctx = canvas.getContext("2d");
+        const random = seededRandom(41723);
+
+        const gradient = ctx.createLinearGradient(0, 0, 512, 0);
+        gradient.addColorStop(0, "#3a1d10");
+        gradient.addColorStop(0.24, "#6a3820");
+        gradient.addColorStop(0.52, "#4b2515");
+        gradient.addColorStop(0.78, "#764226");
+        gradient.addColorStop(1, "#351a10");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 512, 512);
+
+        for (let i = 0; i < 180; i++) {
+          const x = random() * 512;
+          const amplitude = 1 + random() * 7;
+          const period = 0.009 + random() * 0.025;
+          const offset = random() * Math.PI * 2;
+
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          for (let y = 0; y <= 512; y += 12) {
+            ctx.lineTo(
+              x + Math.sin(y * period + offset) * amplitude,
+              y
+            );
+          }
+          ctx.strokeStyle = random() > 0.48
+            ? `rgba(24,9,3,${0.05 + random() * 0.16})`
+            : `rgba(232,157,87,${0.025 + random() * 0.07})`;
+          ctx.lineWidth = 0.5 + random() * 2.2;
+          ctx.stroke();
+        }
+
+        for (let i = 0; i < 35; i++) {
+          const x = random() * 512;
+          const y = random() * 512;
+          ctx.beginPath();
+          ctx.ellipse(x, y, 4 + random() * 14, 12 + random() * 35, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(25,8,2,0.15)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        const texture = toTexture(canvas);
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(1.6, 1.2);
+        return texture;
+      }
+
+      function createBrassBumpTexture() {
+        const canvas = makeCanvas(128, 128);
+        const ctx = canvas.getContext("2d");
+        const image = ctx.createImageData(128, 128);
+        const random = seededRandom(991);
+
+        for (let i = 0; i < image.data.length; i += 4) {
+          const y = Math.floor(i / 4 / 128);
+          const value = 105 + Math.floor(random() * 45) + Math.floor(Math.sin(y * 1.7) * 8);
+          image.data[i] = value;
+          image.data[i + 1] = value;
+          image.data[i + 2] = value;
+          image.data[i + 3] = 255;
+        }
+
+        ctx.putImageData(image, 0, 0);
+        const texture = toTexture(canvas);
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(3, 3);
+        return texture;
+      }
+
+      const woodTexture = createWoodTexture();
+      const brassBump = createBrassBumpTexture();
+
+      const woodMaterial = new THREE.MeshStandardMaterial({
+        map: woodTexture,
+        color: 0xb58a68,
+        roughness: 0.69,
+        metalness: 0.02
+      });
+
+      const darkWoodMaterial = new THREE.MeshStandardMaterial({
+        map: woodTexture,
+        color: 0x75503c,
+        roughness: 0.8
+      });
+
+      const brassMaterial = new THREE.MeshStandardMaterial({
+        color: 0xb78b3f,
+        metalness: 0.82,
+        roughness: 0.3,
+        bumpMap: brassBump,
+        bumpScale: 0.012
+      });
+
+      const brightBrassMaterial = new THREE.MeshStandardMaterial({
+        color: 0xd5af5c,
+        metalness: 0.78,
+        roughness: 0.24,
+        bumpMap: brassBump,
+        bumpScale: 0.009
+      });
+
+      const darkBrassMaterial = new THREE.MeshStandardMaterial({
+        color: 0x62471f,
+        metalness: 0.72,
+        roughness: 0.43
+      });
+
+      const recessMaterial = new THREE.MeshStandardMaterial({
+        color: 0x160f09,
+        roughness: 0.94,
+        side: THREE.BackSide
+      });
+
+      const blackMetalMaterial = new THREE.MeshStandardMaterial({
+        color: 0x211c16,
+        metalness: 0.55,
+        roughness: 0.5
+      });
+
+      function box(parent, width, height, depth, x, y, z, material) {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(width, height, depth),
+          material
+        );
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
+      }
+
+      function cylinder(parent, radiusTop, radiusBottom, height, x, y, z, material, segments = 48) {
+        const mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments),
+          material
+        );
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
+      }
+
+      function textPlane(text, width, height, options = {}) {
+        const {
+          color = "#f0d493",
+          background = null,
+          border = null,
+          fontSize = 0.5,
+          fontFamily = "Georgia"
+        } = options;
+
+        const canvas = makeCanvas(768, Math.max(80, Math.round(768 * height / width)));
+        const ctx = canvas.getContext("2d");
+
+        if (background) {
+          ctx.fillStyle = background;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        if (border) {
+          ctx.strokeStyle = border;
+          ctx.lineWidth = Math.max(4, canvas.height * 0.035);
+          ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+        }
+
+        ctx.fillStyle = color;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = `bold ${Math.floor(canvas.height * fontSize)}px ${fontFamily}`;
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2, canvas.width * 0.9);
+
+        const material = new THREE.MeshBasicMaterial({
+          map: toTexture(canvas),
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        });
+
+        return new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+      }
+
+      // -----------------------------------------------------------------------
+      // Lighting and room
+      // -----------------------------------------------------------------------
+
+      scene.add(new THREE.HemisphereLight(0xffe4bd, 0x211722, 1.55));
+
+      const keyLight = new THREE.DirectionalLight(0xffe2b0, 2.5);
+      keyLight.position.set(7, 14, 10);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.left = -12;
+      keyLight.shadow.camera.right = 12;
+      keyLight.shadow.camera.top = 12;
+      keyLight.shadow.camera.bottom = -12;
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 40;
+      keyLight.shadow.bias = -0.00025;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x9fc8ff, 1.15);
+      rimLight.position.set(-8, 8, -10);
+      scene.add(rimLight);
+
+      const warmLight = new THREE.PointLight(0xffa54d, 30, 18, 2);
+      warmLight.position.set(-5, 6, 5);
+      scene.add(warmLight);
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(80, 80),
+        new THREE.MeshStandardMaterial({
+          color: 0x211a16,
+          roughness: 0.93,
+          metalness: 0.02
+        })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.32;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // -----------------------------------------------------------------------
+      // Walnut cabinet with a real central drawer cavity
+      // -----------------------------------------------------------------------
+
+      const cabinet = new THREE.Group();
+      scene.add(cabinet);
+
+      // Side masses leave a 3.6-wide, 1.10-high open cavity at the front.
+      box(cabinet, 4.4, 3.0, 8.0, -4.0, 1.5, 0, woodMaterial);
+      box(cabinet, 4.4, 3.0, 8.0, 4.0, 1.5, 0, woodMaterial);
+      box(cabinet, 3.6, 0.62, 8.0, 0, 0.31, 0, woodMaterial);
+      box(cabinet, 3.6, 1.28, 8.0, 0, 2.36, 0, woodMaterial);
+      box(cabinet, 3.6, 1.10, 0.18, 0, 1.17, 1.28, darkWoodMaterial);
+
+      // Feet and brass trim.
+      for (const x of [-5.35, 5.35]) {
+        for (const z of [-3.25, 3.25]) {
+          cylinder(cabinet, 0.24, 0.30, 0.34, x, -0.14, z, darkBrassMaterial, 24);
+        }
+      }
+
+      box(cabinet, 12.45, 0.09, 0.10, 0, 0.18, 4.04, brightBrassMaterial);
+      box(cabinet, 12.45, 0.08, 0.10, 0, 2.91, 4.04, brightBrassMaterial);
+      box(cabinet, 0.09, 2.85, 0.10, -6.18, 1.52, 4.04, brightBrassMaterial);
+      box(cabinet, 0.09, 2.85, 0.10, 6.18, 1.52, 4.04, brightBrassMaterial);
+      box(cabinet, 12.45, 0.08, 0.10, 0, 0.18, -4.04, darkBrassMaterial);
+      box(cabinet, 12.45, 0.08, 0.10, 0, 2.91, -4.04, darkBrassMaterial);
+
+      for (const x of [-5.95, -1.98, 1.98, 5.95]) {
+        for (const y of [0.34, 2.72]) {
+          const stud = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 10), brightBrassMaterial);
+          stud.position.set(x, y, 4.11);
+          cabinet.add(stud);
+        }
+      }
+
+      // Brass frame around the real drawer opening.
+      box(cabinet, 3.78, 0.08, 0.12, 0, 1.75, 4.06, brightBrassMaterial);
+      box(cabinet, 3.78, 0.08, 0.12, 0, 0.59, 4.06, brightBrassMaterial);
+      box(cabinet, 0.08, 1.18, 0.12, -1.85, 1.17, 4.06, brightBrassMaterial);
+      box(cabinet, 0.08, 1.18, 0.12, 1.85, 1.17, 4.06, brightBrassMaterial);
+
+      // -----------------------------------------------------------------------
+      // Rear engraved clue
+      // -----------------------------------------------------------------------
+
+      const rearPlaque = box(
+        cabinet, 11.0, 3.55, 0.12,
+        0, 1.82, -4.08,
+        darkWoodMaterial
+      );
+      rearPlaque.name = "Rear calibration plaque";
+
+      const rearCanvas = makeCanvas(1536, 768);
+      {
+        const ctx = rearCanvas.getContext("2d");
+        ctx.fillStyle = "#28190f";
+        ctx.fillRect(0, 0, 1536, 768);
+
+        ctx.strokeStyle = "#b48a43";
+        ctx.lineWidth = 18;
+        ctx.strokeRect(24, 24, 1488, 720);
+        ctx.strokeStyle = "#60431f";
+        ctx.lineWidth = 5;
+        ctx.strokeRect(48, 48, 1440, 672);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#d8b76c";
+        ctx.font = "bold 58px Georgia";
+        ctx.fillText("THE CHAMBER OF BALANCE", 768, 92);
+        ctx.font = "30px Georgia";
+        ctx.fillStyle = "#b89a60";
+        ctx.fillText("REAR CALIBRATION · ENGRAVED LOAD CLUE", 768, 151);
+
+        const entries = [
+          { x: 292, plate: "A", value: "4" },
+          { x: 768, plate: "B", value: "7" },
+          { x: 1244, plate: "C", value: "10" }
+        ];
+
+        for (const entry of entries) {
+          ctx.beginPath();
+          ctx.arc(entry.x, 350, 128, 0, Math.PI * 2);
+          ctx.fillStyle = "#130e09";
+          ctx.fill();
+          ctx.strokeStyle = "#aa813e";
+          ctx.lineWidth = 12;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(entry.x, 350, 104, 0, Math.PI * 2);
+          ctx.strokeStyle = "#5e4826";
+          ctx.lineWidth = 4;
+          ctx.stroke();
+
+          ctx.fillStyle = "#d2af64";
+          ctx.font = "bold 76px Georgia";
+          ctx.fillText(entry.plate, entry.x, 308);
+          ctx.font = "25px Georgia";
+          ctx.fillText("REQUIRED TOTAL", entry.x, 382);
+          ctx.font = "bold 60px Georgia";
+          ctx.fillText(entry.value, entry.x, 444);
+        }
+
+        ctx.fillStyle = "#e0c17b";
+        ctx.font = "bold 38px Georgia";
+        ctx.fillText("A = 4     ·     B = 7     ·     C = 10", 768, 559);
+
+        ctx.fillStyle = "#c7ad78";
+        ctx.font = "31px Georgia";
+        ctx.fillText("EXACTLY TWO WEIGHTS ON EACH PRESSURE PLATE", 768, 631);
+        ctx.fillText("ALL SIX WEIGHTS MUST BE IN USE", 768, 682);
+      }
+
+      const rearLabel = new THREE.Mesh(
+        new THREE.PlaneGeometry(10.65, 3.28),
+        new THREE.MeshBasicMaterial({
+          map: toTexture(rearCanvas),
+          toneMapped: false,
+          side: THREE.FrontSide
+        })
+      );
+      rearLabel.position.set(0, 1.82, -4.146);
+      rearLabel.rotation.y = Math.PI;
+      cabinet.add(rearLabel);
+
+      // -----------------------------------------------------------------------
+      // Tray and six independent weights
+      // -----------------------------------------------------------------------
+
+      const TRAY_FLOOR_Y = 3.17;
+      const TRAY_SUPPORT_Y = 3.19;
+      const WEIGHT_HEIGHT = 0.52;
+      const TRAY_WEIGHT_Y = TRAY_SUPPORT_Y + WEIGHT_HEIGHT / 2;
+      const TRAY_SLOT_X = [-4.25, -2.55, -0.85, 0.85, 2.55, 4.25];
+      const TRAY_Z = 2.30;
+
+      const trayGroup = new THREE.Group();
+      trayGroup.userData.pick = { type: "tray" };
+      scene.add(trayGroup);
+
+      const trayFloor = box(trayGroup, 11.2, 0.10, 1.40, 0, 3.12, TRAY_Z, darkWoodMaterial);
+      trayFloor.userData.pick = { type: "tray" };
+      box(trayGroup, 0.15, 0.36, 1.70, -5.675, 3.28, TRAY_Z, woodMaterial);
+      box(trayGroup, 0.15, 0.36, 1.70, 5.675, 3.28, TRAY_Z, woodMaterial);
+      box(trayGroup, 11.2, 0.36, 0.15, 0, 3.28, 1.525, woodMaterial);
+      box(trayGroup, 11.2, 0.36, 0.15, 0, 3.28, 3.075, woodMaterial);
+
+      box(trayGroup, 11.5, 0.055, 0.07, 0, 3.485, 1.49, brightBrassMaterial);
+      box(trayGroup, 11.5, 0.055, 0.07, 0, 3.485, 3.11, brightBrassMaterial);
+
+      const trayTitle = textPlane(
+        "RESERVED WEIGHT SLOTS · 1—6",
+        3.7, 0.22,
+        { color: "#d7b66e", fontSize: 0.48 }
+      );
+      trayTitle.position.set(0, 3.30, 3.156);
+      trayGroup.add(trayTitle);
+
+      for (let i = 0; i < 6; i++) {
+        const x = TRAY_SLOT_X[i];
+
+        const recess = new THREE.Mesh(
+          new THREE.CircleGeometry(0.47, 40),
+          new THREE.MeshStandardMaterial({
+            color: 0x160e08,
+            roughness: 0.95
+          })
+        );
+        recess.rotation.x = -Math.PI / 2;
+        recess.position.set(x, TRAY_FLOOR_Y + 0.006, TRAY_Z);
+        recess.userData.pick = { type: "tray" };
+        trayGroup.add(recess);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.47, 0.022, 8, 48),
+          darkBrassMaterial
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(x, TRAY_FLOOR_Y + 0.018, TRAY_Z);
+        ring.userData.pick = { type: "tray" };
+        trayGroup.add(ring);
+
+        const number = textPlane(String(i + 1), 0.24, 0.24, {
+          color: "#c5a363",
+          fontSize: 0.62
+        });
+        number.rotation.x = -Math.PI / 2;
+        number.position.set(x, TRAY_FLOOR_Y + 0.016, 2.84);
+        number.userData.pick = { type: "tray" };
+        trayGroup.add(number);
+      }
+
+      function weightNumberTexture(id, topFace) {
+        const canvas = makeCanvas(256, 256);
+        const ctx = canvas.getContext("2d");
+
+        if (topFace) {
+          ctx.fillStyle = "#8b642b";
+          ctx.fillRect(0, 0, 256, 256);
+          ctx.beginPath();
+          ctx.arc(128, 128, 105, 0, Math.PI * 2);
+          ctx.fillStyle = "#b18a43";
+          ctx.fill();
+          ctx.strokeStyle = "#4c3516";
+          ctx.lineWidth = 10;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "#2c2114";
+          ctx.fillRect(0, 0, 256, 256);
+          ctx.strokeStyle = "#b08a49";
+          ctx.lineWidth = 10;
+          ctx.strokeRect(8, 8, 240, 240);
+        }
+
+        ctx.fillStyle = topFace ? "#2b1b0b" : "#e1bd70";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "bold 154px Georgia";
+        ctx.fillText(String(id), 128, 137);
+        return toTexture(canvas);
+      }
+
+      const weightViews = [];
+
+      for (let id = 1; id <= 6; id++) {
+        const group = new THREE.Group();
+        group.userData.pick = { type: "weight", id };
+
+        const bodyMaterial = new THREE.MeshStandardMaterial({
+          color: 0xb58435,
+          metalness: 0.83,
+          roughness: 0.27,
+          bumpMap: brassBump,
+          bumpScale: 0.01,
+          emissive: 0x000000
+        });
+
+        const base = cylinder(group, 0.43, 0.43, 0.10, 0, -0.21, 0, darkBrassMaterial, 40);
+        const body = cylinder(group, 0.38, 0.43, 0.42, 0, 0, 0, bodyMaterial, 40);
+        const crown = cylinder(group, 0.36, 0.38, 0.10, 0, 0.21, 0, brightBrassMaterial, 40);
+
+        base.userData.pick = { type: "weight", id };
+        body.userData.pick = { type: "weight", id };
+        crown.userData.pick = { type: "weight", id };
+
+        const topMark = new THREE.Mesh(
+          new THREE.CircleGeometry(0.285, 40),
+          new THREE.MeshBasicMaterial({
+            map: weightNumberTexture(id, true),
+            toneMapped: false
+          })
+        );
+        topMark.rotation.x = -Math.PI / 2;
+        topMark.position.y = 0.266;
+        topMark.userData.pick = { type: "weight", id };
+        group.add(topMark);
+
+        const frontMark = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.34, 0.24),
+          new THREE.MeshBasicMaterial({
+            map: weightNumberTexture(id, false),
+            toneMapped: false
+          })
+        );
+        frontMark.position.set(0, 0, 0.421);
+        frontMark.userData.pick = { type: "weight", id };
+        group.add(frontMark);
+
+        const selectionRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.50, 0.027, 8, 56),
+          new THREE.MeshBasicMaterial({
+            color: 0x8deaff,
+            transparent: true,
+            opacity: 0.9,
+            depthWrite: false,
+            toneMapped: false
+          })
+        );
+        selectionRing.rotation.x = Math.PI / 2;
+        selectionRing.position.y = -0.245;
+        selectionRing.visible = false;
+        selectionRing.userData.pick = { type: "weight", id };
+        group.add(selectionRing);
+
+        scene.add(group);
+        weightViews.push({ id, group, bodyMaterial, selectionRing });
+      }
+
+      // -----------------------------------------------------------------------
+      // Three independent pressure plates and load dials
+      // -----------------------------------------------------------------------
+
+      const PLATE_REST_Y = 3.24;
+      const PLATE_LOCAL_SUPPORT = 0.18;
+      const PLATE_DROP_PER_UNIT = 0.035;
+      const PLATE_Z = -1.45;
+      const PLATE_X = { A: -3.8, B: 0, C: 3.8 };
+      const SLOT_X = [-0.47, 0.47];
+      const plateViews = {};
+      const dialViews = {};
+      const indicatorViews = {};
+
+      function plateGroupY(total) {
+        return PLATE_REST_Y - PLATE_DROP_PER_UNIT * total;
+      }
+
+      function createDialFace() {
+        const canvas = makeCanvas(512, 512);
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = "#d8c9a4";
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.beginPath();
+        ctx.arc(256, 256, 244, 0, Math.PI * 2);
+        ctx.fillStyle = "#d8c9a4";
+        ctx.fill();
+        ctx.strokeStyle = "#5d431d";
+        ctx.lineWidth = 15;
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#342713";
+        ctx.font = "bold 29px Georgia";
+        ctx.fillText("LOAD", 256, 222);
+
+        for (let value = 0; value <= 11; value++) {
+          const angle = THREE.MathUtils.degToRad(135 + 270 * value / 11);
+          const x = 256 + Math.cos(angle) * 181;
+          const y = 256 + Math.sin(angle) * 181;
+
+          const innerX = 256 + Math.cos(angle) * 211;
+          const innerY = 256 + Math.sin(angle) * 211;
+          const outerX = 256 + Math.cos(angle) * 228;
+          const outerY = 256 + Math.sin(angle) * 228;
+
+          ctx.beginPath();
+          ctx.moveTo(innerX, innerY);
+          ctx.lineTo(outerX, outerY);
+          ctx.strokeStyle = "#4c381b";
+          ctx.lineWidth = value % 2 === 0 ? 6 : 3;
+          ctx.stroke();
+
+          ctx.fillStyle = "#2c2114";
+          ctx.font = value >= 10 ? "bold 27px Arial" : "bold 31px Arial";
+          ctx.fillText(String(value), x, y);
+        }
+
+        ctx.beginPath();
+        ctx.arc(256, 256, 19, 0, Math.PI * 2);
+        ctx.fillStyle = "#6f4f20";
+        ctx.fill();
+
+        return canvas;
+      }
+
+      const sharedDialFace = createDialFace();
+
+      function createDial(plate, x, z) {
+        const group = new THREE.Group();
+        scene.add(group);
+
+        cylinder(group, 0.52, 0.55, 0.16, x, 3.19, z, darkBrassMaterial, 48);
+
+        const face = new THREE.Mesh(
+          new THREE.CircleGeometry(0.45, 56),
+          new THREE.MeshBasicMaterial({
+            map: toTexture(sharedDialFace),
+            toneMapped: false
+          })
+        );
+        face.rotation.x = -Math.PI / 2;
+        face.position.set(x, 3.276, z);
+        group.add(face);
+
+        const needlePivot = new THREE.Group();
+        needlePivot.position.set(x, 3.304, z);
+        group.add(needlePivot);
+
+        const needleGeometry = new THREE.BoxGeometry(0.34, 0.022, 0.027);
+        needleGeometry.translate(0.14, 0, 0);
+        const needle = new THREE.Mesh(needleGeometry, blackMetalMaterial);
+        needlePivot.add(needle);
+
+        const cap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.055, 16, 10),
+          brightBrassMaterial
+        );
+        cap.position.y = 0.025;
+        needlePivot.add(cap);
+
+        const readoutCanvas = makeCanvas(384, 128);
+        const readoutTexture = toTexture(readoutCanvas);
+        const readout = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.78, 0.26),
+          new THREE.MeshBasicMaterial({
+            map: readoutTexture,
+            transparent: true,
+            toneMapped: false
+          })
+        );
+        readout.rotation.x = -Math.PI / 2;
+        readout.position.set(x, 3.105, z + 0.64);
+        group.add(readout);
+
+        dialViews[plate] = {
+          needle: needlePivot,
+          readoutCanvas,
+          readoutTexture,
+          lastShown: -1
+        };
+      }
+
+      function setDialVisual(plate, value) {
+        const dial = dialViews[plate];
+        const angle = THREE.MathUtils.degToRad(135 + 270 * value / 11);
+        dial.needle.rotation.y = -angle;
+
+        const shown = Math.round(value);
+        if (shown === dial.lastShown) return;
+        dial.lastShown = shown;
+
+        const ctx = dial.readoutCanvas.getContext("2d");
+        ctx.clearRect(0, 0, 384, 128);
+        ctx.fillStyle = "rgba(24,17,10,0.90)";
+        ctx.fillRect(0, 0, 384, 128);
+        ctx.strokeStyle = "#8c6c34";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(4, 4, 376, 120);
+        ctx.fillStyle = "#e2c47e";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "bold 57px Arial";
+        ctx.fillText(`${plate} · LOAD ${shown}`, 192, 67);
+        dial.readoutTexture.needsUpdate = true;
+      }
+
+      function createIndicator(plate, x) {
+        const canvas = makeCanvas(768, 160);
+        const texture = toTexture(canvas);
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.58, 0.535),
+          new THREE.MeshBasicMaterial({
+            map: texture,
+            toneMapped: false
+          })
+        );
+        mesh.position.set(x, 2.63, 4.016);
+        cabinet.add(mesh);
+        indicatorViews[plate] = { canvas, texture };
+      }
+
+      function updateIndicators(stats) {
+        for (const plate of PLATE_NAMES) {
+          const view = indicatorViews[plate];
+          const ctx = view.canvas.getContext("2d");
+          const stat = stats[plate];
+          const balanced = stat.count === 2 && stat.total === TARGETS[plate];
+
+          let background;
+          let foreground;
+          let message;
+
+          if (balanced) {
+            background = "#173c29";
+            foreground = "#a1efba";
+            message = `✓ ${plate} · BALANCED`;
+          } else if (stat.count === 0) {
+            background = "#3b3019";
+            foreground = "#ead18b";
+            message = `○ ${plate} · EMPTY · LOAD 0`;
+          } else {
+            background = "#451f1b";
+            foreground = "#ffab9b";
+            message = `× ${plate} · INCORRECT · ${stat.count}/2 · Σ${stat.total}`;
+          }
+
+          ctx.fillStyle = background;
+          ctx.fillRect(0, 0, 768, 160);
+          ctx.strokeStyle = foreground;
+          ctx.lineWidth = 7;
+          ctx.strokeRect(5, 5, 758, 150);
+          ctx.fillStyle = foreground;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = "bold 53px Arial";
+          ctx.fillText(message, 384, 82, 720);
+          view.texture.needsUpdate = true;
+        }
+      }
+
+      for (const plate of PLATE_NAMES) {
+        const x = PLATE_X[plate];
+
+        const well = new THREE.Group();
+        scene.add(well);
+
+        const wall = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.34, 1.34, 0.58, 64, 1, true),
+          recessMaterial
+        );
+        wall.position.set(x, 3.05, PLATE_Z);
+        wall.userData.pick = { type: "plate", plate };
+        well.add(wall);
+
+        const bottom = new THREE.Mesh(
+          new THREE.CircleGeometry(1.33, 56),
+          new THREE.MeshStandardMaterial({
+            color: 0x100b07,
+            roughness: 1
+          })
+        );
+        bottom.rotation.x = -Math.PI / 2;
+        bottom.position.set(x, 2.77, PLATE_Z);
+        well.add(bottom);
+
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(1.32, 0.085, 12, 72),
+          darkBrassMaterial
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(x, 3.35, PLATE_Z);
+        rim.userData.pick = { type: "plate", plate };
+        well.add(rim);
+
+        const group = new THREE.Group();
+        group.position.set(x, PLATE_REST_Y, PLATE_Z);
+        group.userData.pick = { type: "plate", plate };
+        scene.add(group);
+
+        cylinder(group, 1.17, 1.17, 0.20, 0, 0, 0, darkBrassMaterial, 64);
+        cylinder(group, 1.11, 1.11, 0.06, 0, 0.10, 0, brassMaterial, 64);
+
+        for (const slotX of SLOT_X) {
+          const recess = new THREE.Mesh(
+            new THREE.CircleGeometry(0.44, 44),
+            new THREE.MeshStandardMaterial({
+              color: 0x3a2a15,
+              metalness: 0.35,
+              roughness: 0.72
+            })
+          );
+          recess.rotation.x = -Math.PI / 2;
+          recess.position.set(slotX, 0.136, 0);
+          recess.userData.pick = { type: "plate", plate };
+          group.add(recess);
+
+          const slotRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.44, 0.022, 8, 48),
+            brightBrassMaterial
+          );
+          slotRing.rotation.x = Math.PI / 2;
+          slotRing.position.set(slotX, 0.148, 0);
+          slotRing.userData.pick = { type: "plate", plate };
+          group.add(slotRing);
+        }
+
+        const plateTopLabel = textPlane(plate, 0.42, 0.42, {
+          color: "#3b2811",
+          fontSize: 0.68
+        });
+        plateTopLabel.rotation.x = -Math.PI / 2;
+        plateTopLabel.position.set(0, 0.145, 0.82);
+        plateTopLabel.userData.pick = { type: "plate", plate };
+        group.add(plateTopLabel);
+
+        const plateFrontLabel = textPlane(plate, 0.37, 0.25, {
+          color: "#f0d18a",
+          fontSize: 0.65
+        });
+        plateFrontLabel.position.set(0, 0, 1.176);
+        plateFrontLabel.userData.pick = { type: "plate", plate };
+        group.add(plateFrontLabel);
+
+        plateViews[plate] = { group };
+
+        createDial(plate, x + 1.45, 0.30);
+        createIndicator(plate, x);
+      }
+
+      // -----------------------------------------------------------------------
+      // Release handle, linkage and drawer
+      // -----------------------------------------------------------------------
+
+      const handleGroup = new THREE.Group();
+      handleGroup.position.set(0, 2.12, 4.17);
+      handleGroup.userData.pick = { type: "release" };
+      scene.add(handleGroup);
+
+      const handleBase = cylinder(
+        handleGroup, 0.36, 0.36, 0.18,
+        0, 0, 0,
+        darkBrassMaterial,
+        48
+      );
+      handleBase.rotation.x = Math.PI / 2;
+      handleBase.userData.pick = { type: "release" };
+
+      const handlePivot = new THREE.Group();
+      handlePivot.position.z = 0.17;
+      handleGroup.add(handlePivot);
+
+      const lever = box(
+        handlePivot, 0.15, 0.72, 0.14,
+        0, 0.28, 0,
+        brightBrassMaterial
+      );
+      lever.userData.pick = { type: "release" };
+
+      const knob = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 28, 18),
+        darkWoodMaterial
+      );
+      knob.position.set(0, 0.68, 0);
+      knob.castShadow = true;
+      knob.userData.pick = { type: "release" };
+      handlePivot.add(knob);
+
+      const releaseGlow = new THREE.Mesh(
+        new THREE.TorusGeometry(0.48, 0.025, 8, 64),
+        new THREE.MeshBasicMaterial({
+          color: 0x8affad,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+          toneMapped: false
+        })
+      );
+      releaseGlow.position.z = 0.03;
+      releaseGlow.visible = false;
+      handleGroup.add(releaseGlow);
+
+      const handleLight = new THREE.PointLight(0x78ff9d, 0, 3.2, 2);
+      handleLight.position.set(0, 0, 0.55);
+      handleGroup.add(handleLight);
+
+      function createGear(x) {
+        const gear = new THREE.Group();
+        gear.position.set(x, 2.12, 4.13);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.25, 0.045, 8, 32),
+          brassMaterial
+        );
+        gear.add(ring);
+
+        for (let i = 0; i < 4; i++) {
+          const spoke = box(gear, 0.43, 0.035, 0.035, 0, 0, 0, darkBrassMaterial);
+          spoke.rotation.z = i * Math.PI / 4;
+        }
+
+        scene.add(gear);
+        return gear;
+      }
+
+      const leftGear = createGear(-1.48);
+      const rightGear = createGear(1.48);
+      const leftRod = box(scene, 0.94, 0.055, 0.055, -0.88, 2.12, 4.22, brightBrassMaterial);
+      const rightRod = box(scene, 0.94, 0.055, 0.055, 0.88, 2.12, 4.22, brightBrassMaterial);
+      const lockBolt = box(scene, 0.13, 0.55, 0.13, 0, 1.88, 4.28, darkBrassMaterial);
+      const lockBoltStartY = lockBolt.position.y;
+
+      const DRAWER_CLOSED_Z = 4.08;
+      const DRAWER_OPEN_Z = 6.75;
+
+      const drawerGroup = new THREE.Group();
+      drawerGroup.position.set(0, 1.17, DRAWER_CLOSED_Z);
+      drawerGroup.userData.pick = { type: "drawer" };
+      scene.add(drawerGroup);
+
+      const drawerFront = box(
+        drawerGroup, 3.48, 1.00, 0.22,
+        0, 0, 0,
+        woodMaterial
+      );
+      drawerFront.userData.pick = { type: "drawer" };
+
+      box(drawerGroup, 3.20, 0.12, 2.50, 0, -0.42, -1.25, darkWoodMaterial);
+      box(drawerGroup, 0.12, 0.58, 2.50, -1.54, -0.12, -1.25, woodMaterial);
+      box(drawerGroup, 0.12, 0.58, 2.50, 1.54, -0.12, -1.25, woodMaterial);
+      box(drawerGroup, 3.20, 0.58, 0.12, 0, -0.12, -2.49, woodMaterial);
+
+      box(drawerGroup, 3.22, 0.045, 0.055, 0, 0.40, 0.13, brightBrassMaterial);
+      box(drawerGroup, 3.22, 0.045, 0.055, 0, -0.40, 0.13, brightBrassMaterial);
+      box(drawerGroup, 0.045, 0.82, 0.055, -1.58, 0, 0.13, brightBrassMaterial);
+      box(drawerGroup, 0.045, 0.82, 0.055, 1.58, 0, 0.13, brightBrassMaterial);
+
+      const drawerLabel = textPlane("THE INNER VAULT", 1.85, 0.23, {
+        color: "#d5b36b",
+        fontSize: 0.47
+      });
+      drawerLabel.position.set(0, 0.23, 0.116);
+      drawerLabel.userData.pick = { type: "drawer" };
+      drawerGroup.add(drawerLabel);
+
+      const pull = new THREE.Mesh(
+        new THREE.TorusGeometry(0.24, 0.045, 10, 36),
+        brightBrassMaterial
+      );
+      pull.scale.set(1.35, 0.70, 0.70);
+      pull.position.set(0, -0.10, 0.23);
+      pull.userData.pick = { type: "drawer" };
+      drawerGroup.add(pull);
+
+      const gemGroup = new THREE.Group();
+      gemGroup.position.set(0, -0.02, -0.88);
+      gemGroup.userData.pick = { type: "gem" };
+      gemGroup.visible = false;
+      drawerGroup.add(gemGroup);
+
+      const sapphireMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0x167dff,
+        emissive: 0x062d78,
+        emissiveIntensity: 0.85,
+        metalness: 0.05,
+        roughness: 0.08,
+        transmission: 0.25,
+        thickness: 0.8,
+        clearcoat: 1,
+        clearcoatRoughness: 0.06,
+        flatShading: true
+      });
+
+      const gemCore = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.37, 0),
+        sapphireMaterial
+      );
+      gemCore.scale.y = 1.24;
+      gemCore.castShadow = true;
+      gemCore.userData.pick = { type: "gem" };
+      gemGroup.add(gemCore);
+
+      const gemFacetGlint = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.395, 0),
+        new THREE.MeshBasicMaterial({
+          color: 0x8fd5ff,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.26,
+          toneMapped: false
+        })
+      );
+      gemFacetGlint.scale.y = 1.24;
+      gemFacetGlint.userData.pick = { type: "gem" };
+      gemGroup.add(gemFacetGlint);
+
+      const gemLight = new THREE.PointLight(0x3b8cff, 2.2, 2.6, 2);
+      gemGroup.add(gemLight);
+
+      // -----------------------------------------------------------------------
+      // Deterministic visual placement
+      // -----------------------------------------------------------------------
+
+      function getAssignments(state) {
+        const bins = { A: [], B: [], C: [] };
+
+        for (let i = 0; i < 6; i++) {
+          const location = state[i];
+          if (location !== "T") bins[location].push(i + 1);
+        }
+
+        for (const plate of PLATE_NAMES) bins[plate].sort((a, b) => a - b);
+
+        const assignments = new Map();
+
+        for (let id = 1; id <= 6; id++) {
+          const location = state[id - 1];
+          if (location === "T") {
+            assignments.set(id, { kind: "T", slot: id - 1 });
+          } else {
+            assignments.set(id, {
+              kind: location,
+              slot: bins[location].indexOf(id)
+            });
+          }
+        }
+
+        return assignments;
+      }
+
+      function attachedPosition(assignment, loads) {
+        if (assignment.kind === "T") {
+          return new THREE.Vector3(
+            TRAY_SLOT_X[assignment.slot],
+            TRAY_WEIGHT_Y,
+            TRAY_Z
+          );
+        }
+
+        return new THREE.Vector3(
+          PLATE_X[assignment.kind] + SLOT_X[assignment.slot],
+          plateGroupY(loads[assignment.kind].total) +
+            PLATE_LOCAL_SUPPORT +
+            WEIGHT_HEIGHT / 2,
+          PLATE_Z
+        );
+      }
+
+      function snapWeightsToState() {
+        const assignments = getAssignments(locations);
+        const stats = getPlateStats(locations);
+
+        for (const view of weightViews) {
+          view.group.position.copy(attachedPosition(assignments.get(view.id), stats));
+        }
+      }
+
+      function setPlateVisual(plate, total) {
+        plateViews[plate].group.position.y = plateGroupY(total);
+        setDialVisual(plate, total);
+      }
+
+      // -----------------------------------------------------------------------
+      // Elapsed-time animation jobs, all serviced by the single render loop
+      // -----------------------------------------------------------------------
+
+      let plateVisualLoads = { A: 0, B: 0, C: 0 };
+
+      function easeInOut(t) {
+        return t < 0.5
+          ? 4 * t * t * t
+          : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function addJob(duration, update, complete) {
+        jobs.push({
+          start: performance.now(),
+          duration,
+          update,
+          complete,
+          generation
+        });
+      }
+
+      function processJobs(now) {
+        for (let i = jobs.length - 1; i >= 0; i--) {
+          const job = jobs[i];
+
+          if (job.generation !== generation) {
+            jobs.splice(i, 1);
+            continue;
+          }
+
+          const linear = Math.min(1, Math.max(0, (now - job.start) / job.duration));
+          job.update(linear, easeInOut(linear));
+
+          if (linear >= 1) {
+            jobs.splice(i, 1);
+            job.complete();
+          }
+        }
+      }
+
+      function startMoveAnimation(movingId, oldState, newState, oldStats, newStats) {
+        const oldAssignments = getAssignments(oldState);
+        const newAssignments = getAssignments(newState);
+
+        const plans = weightViews.map(view => {
+          const oldAssignment = oldAssignments.get(view.id);
+          const newAssignment = newAssignments.get(view.id);
+
+          return {
+            view,
+            oldAssignment,
+            newAssignment,
+            startPosition: view.group.position.clone(),
+            assignmentChanged:
+              oldAssignment.kind !== newAssignment.kind ||
+              oldAssignment.slot !== newAssignment.slot
+          };
+        });
+
+        const finalLoads = {
+          A: { total: newStats.A.total },
+          B: { total: newStats.B.total },
+          C: { total: newStats.C.total }
+        };
+
+        addJob(
+          1500,
+          (t, eased) => {
+            for (const plate of PLATE_NAMES) {
+              const total = THREE.MathUtils.lerp(
+                oldStats[plate].total,
+                newStats[plate].total,
+                eased
+              );
+              plateVisualLoads[plate] = total;
+              setPlateVisual(plate, total);
+            }
+
+            const currentLoads = {
+              A: { total: plateVisualLoads.A },
+              B: { total: plateVisualLoads.B },
+              C: { total: plateVisualLoads.C }
+            };
+
+            for (const plan of plans) {
+              const { view, oldAssignment, newAssignment } = plan;
+
+              if (view.id === movingId) {
+                const start = plan.startPosition;
+                const end = attachedPosition(newAssignment, finalLoads);
+                const travelY = 4.90 + (movingId % 3) * 0.07;
+                const position = view.group.position;
+
+                if (t < 0.28) {
+                  const q = easeInOut(t / 0.28);
+                  position.set(
+                    start.x,
+                    THREE.MathUtils.lerp(start.y, travelY, q),
+                    start.z
+                  );
+                } else if (t < 0.72) {
+                  const q = easeInOut((t - 0.28) / 0.44);
+                  position.set(
+                    THREE.MathUtils.lerp(start.x, end.x, q),
+                    travelY + Math.sin(q * Math.PI) * 0.12,
+                    THREE.MathUtils.lerp(start.z, end.z, q)
+                  );
+                } else {
+                  const q = easeInOut((t - 0.72) / 0.28);
+                  position.set(
+                    end.x,
+                    THREE.MathUtils.lerp(travelY, end.y, q),
+                    end.z
+                  );
+                }
+              } else if (!plan.assignmentChanged) {
+                view.group.position.copy(
+                  attachedPosition(oldAssignment, currentLoads)
+                );
+              } else {
+                const p0 = attachedPosition(oldAssignment, currentLoads);
+                const p1 = attachedPosition(newAssignment, currentLoads);
+                view.group.position.lerpVectors(p0, p1, eased);
+                view.group.position.y += Math.sin(eased * Math.PI) * 0.62;
+              }
+            }
+          },
+          () => {
+            for (const plate of PLATE_NAMES) {
+              plateVisualLoads[plate] = newStats[plate].total;
+              setPlateVisual(plate, newStats[plate].total);
+            }
+
+            snapWeightsToState();
+            phase = "READY";
+            updateUI();
+
+            if (isSolved(locations)) {
+              setFeedback("All three plates are balanced. The release handle is now enabled.");
+              tone(660, 0.18, 0.02, "triangle", 0.03);
+              tone(880, 0.25, 0.10, "triangle", 0.025);
+            } else {
+              setFeedback("The move has settled. Loads may be redistributed at any time.");
+              tone(145, 0.09, 0, "square", 0.025);
+            }
+          }
+        );
+      }
+
+      // -----------------------------------------------------------------------
+      // Guarded player actions
+      // -----------------------------------------------------------------------
+
+      function setFeedback(message) {
+        feedbackElement.textContent = message;
+      }
+
+      function guardReady() {
+        if (phase === "MOVING" || phase === "RELEASING" || phase === "OPENING") {
+          setFeedback("The mechanism is busy. Wait for the current animation to finish.");
+          tone(105, 0.09, 0, "square", 0.018);
+          return false;
+        }
+
+        if (phase !== "READY") {
+          setFeedback("Weight controls are locked; the release mechanism has already been activated.");
+          tone(105, 0.09, 0, "square", 0.018);
+          return false;
+        }
+
+        return true;
+      }
+
+      function selectWeight(id) {
+        if (!guardReady()) return;
+
+        unlockAudio();
+
+        if (selectedWeight === id) {
+          selectedWeight = null;
+          setFeedback(`Weight ${id} deselected. No mechanism state changed.`);
+          tone(280, 0.05, 0, "triangle", 0.018);
+        } else {
+          selectedWeight = id;
+          const location = locations[id - 1];
+          setFeedback(
+            `Weight ${id} selected from ${location === "T" ? "the tray" : `plate ${location}`}. Choose a destination.`
+          );
+          tone(420 + id * 28, 0.06, 0, "triangle", 0.02);
+        }
+
+        updateSelectionVisuals();
+        updateUI();
+      }
+
+      function attemptMoveSelected(destination) {
+        if (!guardReady()) return;
+
+        if (selectedWeight === null) {
+          setFeedback("Select one of the six numbered weights first.");
+          tone(130, 0.08, 0, "square", 0.018);
+          return;
+        }
+
+        const id = selectedWeight;
+        const currentLocation = locations[id - 1];
+
+        if (currentLocation === destination) {
+          setFeedback(
+            `Weight ${id} is already ${destination === "T" ? "in the tray" : `on plate ${destination}`}; no move counted.`
+          );
+          tone(210, 0.05, 0, "triangle", 0.015);
+          return;
+        }
+
+        const oldStats = getPlateStats(locations);
+
+        if (destination !== "T" && oldStats[destination].count >= 2) {
+          setFeedback(
+            `Plate ${destination} is full. Move one of its two weights away before placing another there.`
+          );
+          tone(92, 0.16, 0, "sawtooth", 0.025);
+          updateUI();
+          return;
+        }
+
+        const next = moveWeight(locations, id, destination);
+
+        if (next === null) {
+          setFeedback("That move is not legal. The complete state and selection were preserved.");
+          tone(92, 0.16, 0, "sawtooth", 0.025);
+          updateUI();
+          return;
+        }
+
+        const newStats = getPlateStats(next);
+        const oldState = locations;
+
+        // One accepted action: one state replacement and one counter increment.
+        locations = next;
+        moveCount++;
+        phase = "MOVING";
+        selectedWeight = null;
+
+        updateSelectionVisuals();
+        updateUI();
+        setFeedback(
+          `Weight ${id} is moving to ${destination === "T" ? "its reserved tray slot" : `plate ${destination}`}.`
+        );
+        tone(175, 0.15, 0, "triangle", 0.028);
+
+        startMoveAnimation(id, oldState, next, oldStats, newStats);
+      }
+
+      function activateRelease() {
+        if (phase !== "READY") {
+          if (phase === "MOVING" || phase === "RELEASING" || phase === "OPENING") {
+            setFeedback("Release is unavailable while the mechanism is moving.");
+          } else if (phase === "UNLOCKED" || phase === "OPEN") {
+            setFeedback("The release has already been activated. Open the final drawer.");
+          } else {
+            setFeedback("The mechanism has already completed its cycle.");
+          }
+          tone(100, 0.09, 0, "square", 0.018);
+          return;
+        }
+
+        if (!isSolved(locations)) {
+          setFeedback(
+            "The handle is locked: each plate needs exactly two weights and its engraved total."
+          );
+          tone(82, 0.20, 0, "sawtooth", 0.025);
+          return;
+        }
+
+        phase = "RELEASING";
+        selectedWeight = null;
+        updateSelectionVisuals();
+        updateUI();
+        setFeedback("Balanced loads confirmed. The release handle and linkage are moving.");
+        tone(120, 0.45, 0, "sawtooth", 0.035);
+        tone(240, 0.35, 0.24, "triangle", 0.025);
+
+        addJob(
+          1600,
+          (t, eased) => {
+            handlePivot.rotation.z = -2.04 * eased;
+            leftGear.rotation.z = 1.8 * eased;
+            rightGear.rotation.z = -1.8 * eased;
+            leftRod.rotation.z = 0.17 * Math.sin(eased * Math.PI);
+            rightRod.rotation.z = -0.17 * Math.sin(eased * Math.PI);
+            lockBolt.position.y = lockBoltStartY + 0.38 * eased;
+          },
+          () => {
+            handlePivot.rotation.z = -2.04;
+            leftGear.rotation.z = 1.8;
+            rightGear.rotation.z = -1.8;
+            leftRod.rotation.z = 0;
+            rightRod.rotation.z = 0;
+            lockBolt.position.y = lockBoltStartY + 0.38;
+
+            phase = "UNLOCKED";
+            updateUI();
+            setFeedback("The lock bolt has withdrawn. Open the final drawer.");
+            tone(520, 0.16, 0, "triangle", 0.025);
+          }
+        );
+      }
+
+      function openDrawer() {
+        if (phase === "MOVING" || phase === "RELEASING" || phase === "OPENING") {
+          setFeedback("Wait for the current mechanical animation to finish.");
+          return;
+        }
+
+        if (phase === "READY") {
+          setFeedback("The drawer is locked. Balance all three plates and activate the release.");
+          tone(90, 0.12, 0, "square", 0.02);
+          return;
+        }
+
+        if (phase === "OPEN" || phase === "COMPLETED") {
+          setFeedback("The drawer is already fully open.");
+          return;
+        }
+
+        if (phase !== "UNLOCKED") return;
+
+        phase = "OPENING";
+        updateUI();
+        setFeedback("The released drawer is sliding open.");
+        tone(105, 0.50, 0, "triangle", 0.03);
+
+        addJob(
+          1500,
+          (t, eased) => {
+            drawerGroup.position.z = THREE.MathUtils.lerp(
+              DRAWER_CLOSED_Z,
+              DRAWER_OPEN_Z,
+              eased
+            );
+          },
+          () => {
+            drawerGroup.position.z = DRAWER_OPEN_Z;
+            phase = "OPEN";
+            gemGroup.visible = true;
+            updateUI();
+            setFeedback("The drawer is fully open. Collect the sapphire gemstone.");
+            tone(520, 0.20, 0, "sine", 0.025);
+            tone(780, 0.35, 0.12, "sine", 0.025);
+          }
+        );
+      }
+
+      function collectGem() {
+        if (phase === "COMPLETED") {
+          setFeedback("The sapphire has already been collected. Reset to play again.");
+          return;
+        }
+
+        if (phase !== "OPEN") {
+          setFeedback("The sapphire is not accessible until the drawer has fully opened.");
+          tone(95, 0.10, 0, "square", 0.018);
+          return;
+        }
+
+        phase = "COMPLETED";
+        gemGroup.visible = false;
+        updateUI();
+
+        completionText.textContent =
+          `You collected the sapphire in ${moveCount} accepted move${moveCount === 1 ? "" : "s"}. ` +
+          "The fictional mechanism can be reset and solved again.";
+        completionElement.hidden = false;
+        setFeedback(`Chamber completed in ${moveCount} accepted moves.`);
+
+        tone(523.25, 0.35, 0, "sine", 0.03);
+        tone(659.25, 0.35, 0.12, "sine", 0.03);
+        tone(783.99, 0.55, 0.24, "sine", 0.03);
+      }
+
+      // -----------------------------------------------------------------------
+      // Reset and UI
+      // -----------------------------------------------------------------------
+
+      function updateSelectionVisuals() {
+        for (const view of weightViews) {
+          const selected = view.id === selectedWeight;
+          view.selectionRing.visible = selected;
+          view.bodyMaterial.emissive.setHex(selected ? 0x153b46 : 0x000000);
+          view.bodyMaterial.emissiveIntensity = selected ? 0.8 : 0;
+        }
+      }
+
+      function updateUI() {
+        const stats = getPlateStats(locations);
+        const ready = phase === "READY";
+        const eligible = ready && isSolved(locations);
+
+        selectedLabel.textContent = selectedWeight === null
+          ? "Selected: none"
+          : `Selected: weight ${selectedWeight} · value ${selectedWeight} · ${
+              locations[selectedWeight - 1] === "T"
+                ? "tray"
+                : `plate ${locations[selectedWeight - 1]}`
+            }`;
+
+        moveLabel.textContent = `Accepted moves: ${moveCount}`;
+
+        const phaseNames = {
+          READY: "Ready",
+          MOVING: "Moving weight",
+          RELEASING: "Releasing lock",
+          UNLOCKED: "Unlocked · drawer may open",
+          OPENING: "Opening drawer",
+          OPEN: "Drawer open · sapphire accessible",
+          COMPLETED: "Completed"
+        };
+        phaseLabel.textContent = `Mechanism: ${phaseNames[phase]}`;
+
+        plateReadout.replaceChildren();
+        for (const plate of PLATE_NAMES) {
+          const cell = document.createElement("div");
+          cell.textContent = `${plate}: ${stats[plate].count}/2 · Σ${stats[plate].total}`;
+          plateReadout.appendChild(cell);
+        }
+
+        for (const [id, button] of weightButtons) {
+          const location = locations[id - 1];
+          button.textContent = `${id} · ${location === "T" ? "Tray" : `Plate ${location}`}`;
+          button.classList.toggle("selected", selectedWeight === id);
+          button.setAttribute("aria-pressed", String(selectedWeight === id));
+          button.disabled = !ready;
+        }
+
+        document.querySelectorAll("[data-destination]").forEach(button => {
+          button.disabled = !ready;
+        });
+
+        releaseButton.disabled = !eligible;
+        releaseButton.classList.toggle("ready", eligible);
+        openButton.disabled = phase !== "UNLOCKED";
+        collectButton.disabled = phase !== "OPEN";
+
+        releaseGlow.visible = eligible;
+        handleLight.intensity = eligible ? 2.2 : 0;
+
+        updateIndicators(stats);
+        updateSelectionVisuals();
+      }
+
+      function resetGame() {
+        generation++;
+        jobs.length = 0;
+
+        locations = freshState();
+        phase = "READY";
+        moveCount = 0;
+        selectedWeight = null;
+        plateVisualLoads = { A: 0, B: 0, C: 0 };
+
+        for (const plate of PLATE_NAMES) {
+          setPlateVisual(plate, 0);
+        }
+
+        handlePivot.rotation.set(0, 0, 0);
+        leftGear.rotation.set(0, 0, 0);
+        rightGear.rotation.set(0, 0, 0);
+        leftRod.rotation.set(0, 0, 0);
+        rightRod.rotation.set(0, 0, 0);
+        lockBolt.position.y = lockBoltStartY;
+
+        drawerGroup.position.z = DRAWER_CLOSED_Z;
+        gemGroup.visible = false;
+        gemCore.rotation.set(0, 0, 0);
+        gemFacetGlint.rotation.set(0, 0, 0);
+        completionElement.hidden = true;
+
+        cameraFlight = null;
+        setCameraPreset("Overview", true);
+
+        snapWeightsToState();
+        updateSelectionVisuals();
+        updateUI();
+        setFeedback(
+          "All six weights are in the tray. Inspect the rear engraving, then select a weight."
+        );
+      }
+
+      const weightButtons = new Map();
+
+      for (let id = 1; id <= 6; id++) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-label", `Select weight ${id}`);
+        button.addEventListener("click", () => selectWeight(id));
+        weightButtonsContainer.appendChild(button);
+        weightButtons.set(id, button);
+      }
+
+      document.querySelectorAll("[data-destination]").forEach(button => {
+        button.addEventListener("click", () => {
+          unlockAudio();
+          attemptMoveSelected(button.dataset.destination);
+        });
+      });
+
+      releaseButton.addEventListener("click", () => {
+        unlockAudio();
+        activateRelease();
+      });
+
+      openButton.addEventListener("click", () => {
+        unlockAudio();
+        openDrawer();
+      });
+
+      collectButton.addEventListener("click", () => {
+        unlockAudio();
+        collectGem();
+      });
+
+      function userReset() {
+        unlockAudio();
+        resetGame();
+        tone(220, 0.08, 0, "triangle", 0.02);
+      }
+
+      resetButton.addEventListener("click", userReset);
+      document.getElementById("completionReset").addEventListener("click", userReset);
+      againButton.addEventListener("click", userReset);
+
+      // -----------------------------------------------------------------------
+      // Camera presets
+      // -----------------------------------------------------------------------
+
+      const cameraPresets = {
+        Overview: {
+          position: new THREE.Vector3(11, 10, 14),
+          target: new THREE.Vector3(0, 1.8, 0.4)
+        },
+        Front: {
+          position: new THREE.Vector3(0, 6.1, 14.8),
+          target: new THREE.Vector3(0, 2.0, 0.8)
+        },
+        Top: {
+          position: new THREE.Vector3(0, 16.5, 0.02),
+          target: new THREE.Vector3(0, 0, 0)
+        },
+        Rear: {
+          position: new THREE.Vector3(0, 3.5, -14.8),
+          target: new THREE.Vector3(0, 1.82, -4.02)
+        }
+      };
+
+      function setCameraPreset(name, immediate = false) {
+        const preset = cameraPresets[name];
+        if (!preset) return;
+
+        if (immediate) {
+          cameraFlight = null;
+          camera.position.copy(preset.position);
+          controls.target.copy(preset.target);
+          controls.update();
+          return;
+        }
+
+        cameraFlight = {
+          start: performance.now(),
+          duration: 720,
+          fromPosition: camera.position.clone(),
+          toPosition: preset.position.clone(),
+          fromTarget: controls.target.clone(),
+          toTarget: preset.target.clone()
+        };
+      }
+
+      document.querySelectorAll("[data-camera]").forEach(button => {
+        button.addEventListener("click", () => {
+          unlockAudio();
+          setCameraPreset(button.dataset.camera);
+          tone(310, 0.045, 0, "triangle", 0.012);
+        });
+      });
+
+      function updateCameraFlight(now) {
+        if (!cameraFlight) return;
+
+        const t = Math.min(1, (now - cameraFlight.start) / cameraFlight.duration);
+        const eased = easeInOut(t);
+
+        camera.position.lerpVectors(
+          cameraFlight.fromPosition,
+          cameraFlight.toPosition,
+          eased
+        );
+        controls.target.lerpVectors(
+          cameraFlight.fromTarget,
+          cameraFlight.toTarget,
+          eased
+        );
+
+        if (t >= 1) cameraFlight = null;
+      }
+
+      // -----------------------------------------------------------------------
+      // Nearest-hit 3D picking
+      // -----------------------------------------------------------------------
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let pointerDown = null;
+
+      function isWorldVisible(object) {
+        let current = object;
+        while (current) {
+          if (!current.visible) return false;
+          current = current.parent;
+        }
+        return true;
+      }
+
+      function findPick(object) {
+        let current = object;
+        while (current && current !== scene) {
+          if (current.userData && current.userData.pick) {
+            return current.userData.pick;
+          }
+          current = current.parent;
+        }
+        return null;
+      }
+
+      function handleScenePick(event) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+        scene.updateMatrixWorld(true);
+        raycaster.setFromCamera(pointer, camera);
+
+        const meshes = [];
+        scene.traverse(object => {
+          if (object.isMesh && isWorldVisible(object)) meshes.push(object);
+        });
+
+        const hits = raycaster.intersectObjects(meshes, false);
+        if (hits.length === 0) return;
+
+        // Only the nearest visible surface can act; it may occlude valid targets.
+        const action = findPick(hits[0].object);
+        if (!action) return;
+
+        switch (action.type) {
+          case "weight":
+            selectWeight(action.id);
+            break;
+          case "plate":
+            attemptMoveSelected(action.plate);
+            break;
+          case "tray":
+            attemptMoveSelected("T");
+            break;
+          case "release":
+            activateRelease();
+            break;
+          case "drawer":
+            openDrawer();
+            break;
+          case "gem":
+            collectGem();
+            break;
+        }
+      }
+
+      renderer.domElement.addEventListener("pointerdown", event => {
+        unlockAudio();
+
+        if (event.button !== 0) {
+          pointerDown = null;
+          return;
+        }
+
+        pointerDown = {
+          x: event.clientX,
+          y: event.clientY,
+          time: performance.now()
+        };
+      });
+
+      renderer.domElement.addEventListener("pointerup", event => {
+        if (event.button !== 0 || !pointerDown) return;
+
+        const dx = event.clientX - pointerDown.x;
+        const dy = event.clientY - pointerDown.y;
+        const distance = Math.hypot(dx, dy);
+        pointerDown = null;
+
+        if (distance <= 6) handleScenePick(event);
+      });
+
+      renderer.domElement.addEventListener("pointercancel", () => {
+        pointerDown = null;
+      });
+
+      // -----------------------------------------------------------------------
+      // Optional synthesized sound, created only after a user gesture
+      // -----------------------------------------------------------------------
+
+      let audioContext = null;
+      let muted = false;
+
+      function unlockAudio() {
+        if (muted) return;
+
+        try {
+          if (!audioContext) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            audioContext = new AudioContextClass();
+          }
+          if (audioContext.state === "suspended") audioContext.resume();
+        } catch {
+          audioContext = null;
+        }
+      }
+
+      function tone(frequency, duration, delay = 0, type = "sine", volume = 0.02) {
+        if (muted || !audioContext) return;
+
+        try {
+          const start = audioContext.currentTime + delay;
+          const oscillator = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+
+          oscillator.type = type;
+          oscillator.frequency.setValueAtTime(frequency, start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+          oscillator.connect(gain);
+          gain.connect(audioContext.destination);
+          oscillator.start(start);
+          oscillator.stop(start + duration + 0.025);
+        } catch {
+          // Audio is optional and must never interrupt gameplay.
+        }
+      }
+
+      muteButton.addEventListener("click", () => {
+        muted = !muted;
+        muteButton.textContent = muted ? "Unmute" : "Mute";
+        muteButton.setAttribute("aria-pressed", String(muted));
+
+        if (!muted) {
+          unlockAudio();
+          tone(440, 0.08, 0, "triangle", 0.02);
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // Resize and one continuous animation loop
+      // -----------------------------------------------------------------------
+
+      function onResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
+      window.addEventListener("resize", onResize);
+
+      let lastFrame = performance.now();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        const delta = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+        lastFrame = now;
+
+        processJobs(now);
+        updateCameraFlight(now);
+
+        if (selectedWeight !== null) {
+          const ring = weightViews[selectedWeight - 1].selectionRing;
+          const pulse = 1 + Math.sin(now * 0.006) * 0.07;
+          ring.scale.setScalar(pulse);
+          ring.material.opacity = 0.68 + Math.sin(now * 0.006) * 0.25;
+        }
+
+        if (releaseGlow.visible) {
+          const pulse = 1 + Math.sin(now * 0.005) * 0.08;
+          releaseGlow.scale.setScalar(pulse);
+          releaseGlow.material.opacity = 0.65 + Math.sin(now * 0.005) * 0.25;
+        }
+
+        if (gemGroup.visible) {
+          gemCore.rotation.y += delta * 0.85;
+          gemFacetGlint.rotation.y -= delta * 0.55;
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      resetGame();
+      onResize();
+      requestAnimationFrame(animate);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+Run locally
+Save the source as index.html, then from its directory run:
+
+python -m http.server 8080
+Open http://localhost:8080 in a current desktop browser. Internet access is required to load the pinned Three.js 0.160.0 modules from the CDN.
+
+Logical ray tracing and state
+traceBeam(state) starts at [0,4] heading east and records every logical cell entered, including an outside boundary coordinate.
+Visited states contain position and direction. Mirror hits are appended in encounter order, and both reflection components are calculated from captured old values.
+Absorbers, sensor entry face, and the board boundary terminate tracing immediately.
+The renderer uses the returned path but clips only its final visual segment at the relevant absorber, sensor, or perimeter surface.
+Release calls the same logical tracer through isSolved; no orientation-vector or click-sequence completion check is used.
+State flow:
+READY → MIRROR_MOVING → READY
+READY → RELEASING → UNLOCKED → OPENING → OPEN → COMPLETED
+Reset invalidates animation callbacks with a generation token, clears active animations, and restores all mechanism and camera state.
+Known limitations
+This is intentionally ideal discrete grid optics, not physical laser simulation; refraction, dispersion, polarization, and partial reflection are not modeled.
+The Rear view prioritizes clue readability, while Top view establishes north/up and east/right.
+Browser automation and manual browser tests have not been executed here; runtime behavior should be verified in the target browser.
